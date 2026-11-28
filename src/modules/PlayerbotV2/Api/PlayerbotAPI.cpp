@@ -4271,15 +4271,12 @@ Result API::stop_attack(bool clear_ghost_combat)
     // Mirror a real client deselecting on disengage Ã¢Â€Â” keeps the published
     // UNIT_FIELD_TARGET truthful for other players' target-of-target frames.
     p_->SetSelection(ObjectGuid::Empty);
-    // Ghost-combat self-heal: a stuck combat flag (combat refs to an
-    // unreachable/evaded mob) with NO attackers means nothing is actually
-    // fighting the bot Ã¢Â€Â” drop the PvE refs so in_combat consumers (the
-    // tank's member-in-combat advance gate, drink/food rules, vendor
-    // gating) stop reading a fight that doesn't exist. Guarded on the
-    // attacker list so a bot in a REAL fight can never combat-drop: with
-    // live attackers their refs re-establish combat instantly anyway.
-    // A creature the bot is in combat with that is alive and still has the bot, a group member or one of their pets as its victim is a
-    // running fight, even while it cannot be attacked: the bot's scan of the fight lists attackable enemies only. zg_thekal 0136-1: at
+    // Ghost-combat self-heal: a stuck combat flag from an invisible, evading
+    // or out-of-range reference means nothing is actually fighting the bot.
+    // Drop the PvE refs so in-combat consumers stop reading a fight that
+    // does not exist, while preserving visible nearby enemies that still
+    // target or attack the bot, a group member, or their pets.
+    // zg_thekal 0136-1:
     // 1% Thekal, Lor'Khan and Zath feign death (uninteractible, lying dead, still in combat with the raid), the scan found nobody fighting
     // the group, and 17 of 20 raiders dropped their combat with the trio 1 s later, 134 times each over 25 min. The trio never rose
     // as Thekal's tiger, and the raid stood at the trio's corpses until the scenario timed out (the 0134 pass ran into the same clear
@@ -4287,10 +4284,21 @@ Result API::stop_attack(bool clear_ghost_combat)
     Unit* fightStillOn = nullptr;
     Unit* fightVictim = nullptr;
     if (clear_ghost_combat && p_->IsInCombat())
-        for (auto const& [guid, ref] : p_->GetCombatManager().GetPvECombatRefs())
+        for (auto const& [_, ref] : p_->GetCombatManager().GetPvECombatRefs())
         {
             Unit* const other = ref->GetOther(p_);
-            Unit* const victim = other && other->IsAlive() ? other->GetVictim() : nullptr;
+            bool const otherActive = other && other->IsInWorld() && other->IsAlive() && other->IsVisible() &&
+                other->IsInCombat() && other->IsWithinDistInMap(p_, p_->GetVisibilityRange());
+            if (!otherActive || (other->IsCreature() && other->ToCreature()->IsInEvadeMode()))
+                continue;
+
+            Unit* const victim = other->GetVictim();
+            if (p_->getAttackers().contains(other))
+            {
+                fightStillOn = other;
+                fightVictim = victim ? victim : p_;
+                break;
+            }
             if (!victim)
                 continue;
             Player* const victimPlayer = victim->GetCharmerOrOwnerPlayerOrPlayerItself();
@@ -4322,10 +4330,10 @@ Result API::stop_attack(bool clear_ghost_combat)
             TC_LOG_INFO("playerbot.v2", "[ghost_combat] {} keeps its combat: {} ({}) is alive and fights {}{}", p_->GetName(), fightStillOn->GetName(),
                 fightStillOn->GetEntry(), fightVictim->GetName(), p_->IsValidAttackTarget(fightStillOn) ? "" : " (cannot be attacked now)");
     }
-    else if (clear_ghost_combat && p_->getAttackers().empty() && p_->IsInCombat())
+    else if (clear_ghost_combat && p_->IsInCombat())
     {
         TC_LOG_INFO("playerbot.v2",
-            "[ghost_combat] {} clearing wedged combat state (no victim, no attackers)",
+            "[ghost_combat] {} clearing wedged combat state (no active enemy reference)",
             p_->GetName());
         p_->CombatStop(/*includingCast*/ false);
         // Also drop the bot's PET/minion combat. CombatStop(owner) purges the
@@ -4338,8 +4346,23 @@ Result API::stop_attack(bool clear_ghost_combat)
         // pet here is fighting nothing reachable Ã¢Â€Â” stopping its combat is correct
         // and lets the owner's clear hold.
         for (Unit* minion : p_->m_Controlled)
-            if (minion && minion->IsInCombat() && minion->getAttackers().empty())
-                minion->CombatStop(/*includingCast*/ false);
+            if (minion && minion->IsInCombat())
+            {
+                bool activeMinionFight = false;
+                for (auto const& [_, ref] : minion->GetCombatManager().GetPvECombatRefs())
+                {
+                    Unit* const other = ref->GetOther(minion);
+                    if (other && other->IsInWorld() && other->IsAlive() && other->IsVisible() && other->IsInCombat() &&
+                        other->IsWithinDistInMap(minion, minion->GetVisibilityRange()) &&
+                        (!other->IsCreature() || !other->ToCreature()->IsInEvadeMode()))
+                    {
+                        activeMinionFight = true;
+                        break;
+                    }
+                }
+                if (!activeMinionFight)
+                    minion->CombatStop(/*includingCast*/ false);
+            }
     }
     return Result::Ok;
 }
