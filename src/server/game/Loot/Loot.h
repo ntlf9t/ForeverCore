@@ -27,6 +27,7 @@
 #include "ObjectGuid.h"
 #include "Optional.h"
 #include "SharedDefines.h"
+#include <functional>
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -307,6 +308,12 @@ struct TC_GAME_API Loot
     Loot(Loot&&) = delete;
     Loot& operator=(Loot const&) = delete;
     Loot& operator=(Loot&&) = delete;
+
+    // True while `loot` points at a Loot that has not started being destroyed and still has this GUID.
+    static bool IsLive(Loot const* loot, ObjectGuid const& lootGuid);
+    static bool IsOwnedBy(Loot const* loot, ObjectGuid const& lootGuid, ObjectGuid const& ownerGuid);
+    // Keeps another map thread from destroying the loot while the callback uses it.
+    static bool WithLive(Loot* loot, ObjectGuid const& lootGuid, std::function<void(Loot&)> const& callback);
 
     ObjectGuid const& GetGUID() const { return _guid; }
     ObjectGuid const& GetOwnerGUID() const { return _owner; }

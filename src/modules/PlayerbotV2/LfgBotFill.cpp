@@ -15,9 +15,14 @@
 #include "Timer.h"
 #include "Util.h"
 #include "WorldSession.h"
+#include "Api/ClassicSpec.h"
+#include "Api/PlayerbotAPI.h"
 #include "Bot/BotAI.h"
+#include "Bot/ClassTables.h"
 #include "Bot/BotArchetype.h"
 #include "Bot/BotRegistry.h"
+#include "Bot/ClassTables.h"
+#include "BotListedGroupPlan.h"
 #include "Fleet/BotGroupBuilder.h"
 #include "HireHooks.h"
 #include "Fleet/InstanceGroupCap.h"
@@ -43,6 +48,7 @@ namespace
         uint32 deadlineMs = 0;
         uint32 categoryId = 0;
         uint32 partySize = kLfgMinPartySize;      // the dungeon's player limit (5 or 10 or more)
+        std::vector<uint32> activities;           // the listed dungeons, for the level a tank bot joins at
         uint32 nextCheckMs = 0;                   // the real players in range are counted again at this time (every 15 s)
         // Trickle: the places missing when the wait started, how many of each the bots have been started for since, and when
         // the next bot is due.
@@ -99,6 +105,8 @@ namespace
     }
     // the size of the leader's last posted listing, for `.bot lfg` after the timer has run out
     std::unordered_map<uint64, uint32> g_lastSize;
+    // the activities of the leader's last posted listing (or the listed bot group they joined), for the tank's level
+    std::unordered_map<uint64, std::vector<uint32>> g_lastActivities;
     uint32 g_lastTickMs = 0;
 
     // The party size a listing is filled to: the activity's entry in Playerbot.Lfg.ActivityMaps (Upper Blackrock Spire is 10, a raid is
@@ -118,26 +126,36 @@ namespace
         return size;
     }
 
-    // What a member counts as when the group carries no role for them: warriors tank, priests heal, the rest deal damage.
-    uint8 DefaultRoleForClass(uint8 cls)
+    // The role a member plays, as far as the server knows (0 = unknown): a bot's pinned role or spec; a player's bought talents.
+    uint8 PlayedRoleOf(Player const* member)
     {
-        if (cls == CLASS_WARRIOR) return kLfgRoleTank;
-        if (cls == CLASS_PRIEST)  return kLfgRoleHealer;
-        return kLfgRoleDamage;
+        if (!member)
+            return 0;
+        uint8 const cls = member->GetClass();
+        if (member->GetSession() && member->GetSession()->IsBot())
+        {
+            if (Playerbot::BotAI const* ai = Playerbot::Services::Registry().ai(member->GetGUID().GetCounter()))
+                switch (ai->role_override())
+                {
+                    case Playerbot::Role::Tank:   return kLfgRoleTank;
+                    case Playerbot::Role::Healer: return kLfgRoleHealer;
+                    case Playerbot::Role::Dps:    return kLfgRoleDamage;
+                    default: break;
+                }
+            uint16 const spec = uint16(::Playerbot::Classic::EffectiveSpecId(member));
+            return ::Playerbot::IsTankSpec(cls, spec) ? kLfgRoleTank : ::Playerbot::IsHealerSpec(cls, spec) ? kLfgRoleHealer : kLfgRoleDamage;
+        }
+        uint16 const spec = uint16(::Playerbot::Classic::TalentSpecId(member));
+        if (!spec)
+            return 0;
+        return ::Playerbot::IsTankSpec(cls, spec) ? kLfgRoleTank : ::Playerbot::IsHealerSpec(cls, spec) ? kLfgRoleHealer : kLfgRoleDamage;
     }
 
-    uint8 RoleMaskOf(Player const* leader, ObjectGuid guid, uint8 cls, uint8 leaderRole)
+    uint8 RoleMaskOf(Player const* leader, Player const* member, uint8 leaderRole)
     {
-        // a role the member's class cannot play is not counted: a rogue leader who picked Tank still needs a tank
-        if (Group const* group = leader->GetGroup())
-        {
-            if (uint8 const r = LfgRoleForClass(cls, group->GetLfgRoles(guid)))
-                return r;
-        }
-        if (guid == leader->GetGUID())
-            if (uint8 const r = LfgRoleForClass(cls, leaderRole))
-                return r;
-        return DefaultRoleForClass(cls);
+        uint8 const groupRoles = leader->GetGroup() ? leader->GetGroup()->GetLfgRoles(member->GetGUID()) : uint8(0);
+        uint8 const picked = member == leader ? leaderRole : uint8(0);
+        return LfgMemberRole(member->GetClass(), groupRoles, picked, PlayedRoleOf(member));
     }
 
     uint8 BotRoleBit(Playerbot::Role role)
@@ -159,10 +177,10 @@ namespace
         {
             for (GroupReference const& ref : group->GetMembers())
                 if (Player const* member = ref.GetSource())
-                    roles.push_back(RoleMaskOf(leader, member->GetGUID(), member->GetClass(), leaderRole));
+                    roles.push_back(RoleMaskOf(leader, member, leaderRole));
         }
         else
-            roles.push_back(RoleMaskOf(leader, leader->GetGUID(), leader->GetClass(), leaderRole));
+            roles.push_back(RoleMaskOf(leader, leader, leaderRole));
         return ComputeLfgRoleGap(roles, size);
     }
 
@@ -199,7 +217,7 @@ namespace
             Player* member = ref.GetSource();
             if (!member || member == leader || !member->GetSession() || !member->GetSession()->IsBot())
                 continue;
-            if (RoleMaskOf(leader, member->GetGUID(), member->GetClass(), 0) & (kLfgRoleTank | kLfgRoleHealer))
+            if (RoleMaskOf(leader, member, 0) & (kLfgRoleTank | kLfgRoleHealer))
                 continue;
             bool const saved = Playerbot::Services::Owners().GetOwner(member->GetGUID().GetCounter()).saved;
             if (!leave || (leaveSaved && !saved))
@@ -225,7 +243,7 @@ namespace
 
     // Adds the missing roles as the owner's companions. Returns how many were started. A tank or healer missing from a group that is
     // already at its party size takes the place of a damage dealer bot.
-    uint32 FillGap(Player* leader, LfgRoleGap gap, uint32 size, std::string& report)
+    uint32 FillGap(Player* leader, LfgRoleGap gap, uint32 size, uint8 tankLevel, std::string& report)
     {
         uint32 started = 0;
         auto add = [&](uint8 cls, Playerbot::Role role, uint8 count)
@@ -252,7 +270,8 @@ namespace
                     return;
                 }
                 std::string msg;
-                if (!AddCompanionForOwner(leader, role == Playerbot::Role::Dps ? PickDpsClass() : cls, role, msg))
+                if (!AddCompanionForOwner(leader, role == Playerbot::Role::Dps ? PickDpsClass() : cls, role, msg,
+                                          role == Playerbot::Role::Tank ? tankLevel : 0))
                 {
                     report += " " + msg;
                     return;
@@ -312,6 +331,7 @@ void LfgListingChanged(Player* leader, uint32 categoryId, std::vector<uint32> co
     uint32 const seconds = Playerbot::Services::Config().lfg_bot_fill_seconds();
     uint32 const partySize = PartySizeOf(activities);
     g_lastSize[key] = partySize;
+    g_lastActivities[key] = activities;
     TC_LOG_INFO("playerbot.v2", "[lfg] listing posted by {}: category={} activities={} party_size={} wait={}s", leader->GetName(), categoryId, acts, partySize, seconds);
     if (!seconds || !InCategory(categoryId))
     {
@@ -322,7 +342,7 @@ void LfgListingChanged(Player* leader, uint32 categoryId, std::vector<uint32> co
     if (g_pending.contains(key))
         return;
     uint32 const now = getMSTime();
-    g_pending[key] = PendingListing{ now + seconds * IN_MILLISECONDS, categoryId, partySize, now };   // checked on the next tick
+    g_pending[key] = PendingListing{ now + seconds * IN_MILLISECONDS, categoryId, partySize, activities, now };   // checked on the next tick
     if (Playerbot::Services::Config().lfg_instant_fill_if_nobody())
         Tell(leader, "Group Finder: if nobody in your level range is online or listed, your bots fill the missing roles at once; otherwise after " +
              std::to_string(seconds / 60) + " min " + std::to_string(seconds % 60) + " s.");
@@ -405,7 +425,7 @@ void LfgTick(uint32 nowMs)
                     if (one.Total())
                     {
                         std::string report;
-                        uint32 const started = FillGap(leader, one, size, report);
+                        uint32 const started = FillGap(leader, one, size, FinderTankLevel(leader, it->second.activities, 0), report);
                         if (started)
                         {
                             p.startedGap.tank += one.tank; p.startedGap.healer += one.healer; p.startedGap.dps += one.dps;
@@ -421,7 +441,7 @@ void LfgTick(uint32 nowMs)
         }
         std::string report;
         LfgRoleGap const rest = DueGap(it->second, gap);
-        uint32 const started = FillGap(leader, rest, size, report);
+        uint32 const started = FillGap(leader, rest, size, FinderTankLevel(leader, it->second.activities, 0), report);
         TC_LOG_INFO("playerbot.v2", "[lfg] {}: {}, party of {}, missing {} -> {} bot(s) started.{}", leader->GetName(),
                     action == LfgFillAction::FillNow ? "nobody in range" : "wait over", size, GapText(rest), started, report);
         Tell(leader, std::string(action == LfgFillAction::FillNow ? "Group Finder: nobody in your level range is available. " : "Group Finder: nobody joined in time. ") +
@@ -444,7 +464,12 @@ bool LfgFillNow(Player* leader, Playerbot::Role ownRole, std::string& msg)
         size = std::max<uint32>(size, 10);
     LfgRoleGap gap;
     std::string report;
-    uint32 const started = LfgFillToSize(leader, ownRole, size, gap, report);
+    // the tank comes at the top of the dungeon: the one the leader stands in, else the one they last listed for
+    std::vector<uint32> activities;
+    if (auto const itr = g_lastActivities.find(leader->GetGUID().GetCounter()); itr != g_lastActivities.end())
+        activities = itr->second;
+    uint32 const map = leader->GetMap() && leader->GetMap()->IsDungeon() ? leader->GetMapId() : 0;
+    uint32 const started = LfgFillToSize(leader, ownRole, size, gap, report, FinderTankLevel(leader, map ? std::vector<uint32>{} : activities, map));
     if (!gap.Total())
     { msg = "Your group is already full: " + std::to_string(size) + " players."; return true; }
     TC_LOG_INFO("playerbot.v2", "[lfg] {}: .bot lfg, party of {}, missing {} -> {} bot(s) started.{}", leader->GetName(), size, GapText(gap), started, report);
@@ -453,11 +478,26 @@ bool LfgFillNow(Player* leader, Playerbot::Role ownRole, std::string& msg)
     return true;
 }
 
-uint32 LfgFillToSize(Player* leader, Playerbot::Role ownRole, uint32 size, LfgRoleGap& gap, std::string& report)
+uint8 FinderTankLevel(Player const* owner, std::vector<uint32> const& activities, uint32 map)
+{
+    auto const& config = Playerbot::Services::Config();
+    if (!owner || !config.lfg_tank_at_dungeon_top() || (activities.empty() && !map))
+        return 0;
+    std::vector<ListedActivity> acts;
+    for (ListedActivity const& a : config.lfg_bot_groups_activities())
+        if (activities.empty() ? a.map == map : std::ranges::find(activities, a.activity) != activities.end())
+            acts.push_back(a);
+    uint8 const top = DungeonTopLevelFor(acts, owner->GetLevel());
+    if (!top)
+        return 0;
+    return std::min(std::max(top, owner->GetLevel()), Playerbot::MaxPlayerLevel());
+}
+
+uint32 LfgFillToSize(Player* leader, Playerbot::Role ownRole, uint32 size, LfgRoleGap& gap, std::string& report, uint8 tankLevel)
 {
     gap = GapOf(leader, ownRole, size);
     g_lastSize[leader->GetGUID().GetCounter()] = size;
-    return gap.Total() ? FillGap(leader, gap, size, report) : 0;
+    return gap.Total() ? FillGap(leader, gap, size, tankLevel, report) : 0;
 }
 
 namespace
@@ -507,6 +547,7 @@ namespace
         if (!human)
             return;
         uint32 const partySize = ListedGroupOf(group) ? ListedGroupOf(group)->capacity : kLfgMinPartySize;
+        uint32 const activity = ListedGroupOf(group) ? ListedGroupOf(group)->activity : 0;
         if (Player const* leader = ObjectAccessor::FindConnectedPlayer(listedLeader))
             GroupFinderListings::RemoveBotListing(leader);
         group->ChangeLeader(human->GetGUID());
@@ -530,8 +571,10 @@ namespace
         if (seconds && group->GetMembersCount() < partySize)
         {
             uint32 const now = getMSTime();
+            std::vector<uint32> const activities = activity ? std::vector<uint32>{ activity } : std::vector<uint32>{};
             g_lastSize[human->GetGUID().GetCounter()] = partySize;
-            g_pending[human->GetGUID().GetCounter()] = PendingListing{ now + seconds * IN_MILLISECONDS, 0, partySize, now };
+            g_lastActivities[human->GetGUID().GetCounter()] = activities;
+            g_pending[human->GetGUID().GetCounter()] = PendingListing{ now + seconds * IN_MILLISECONDS, 0, partySize, activities, now };
             TC_LOG_INFO("playerbot.v2", "[lfg] {}: the joined group fills its open places up to {} within {} s", human->GetName(), partySize, seconds);
         }
     }
@@ -605,28 +648,64 @@ namespace
     // The group's members get the roles of the shape, tanks and healers going to the members whose class fits best, so the list shows
     // the mix and not ten damage dealers. Returns the tank and healer places really filled (fewer than the shape when the group has
     // no member of a fitting class: that place is open then).
+    uint8 SpecRoleBit(Player const* p)
+    {
+        uint32 const spec = ::Playerbot::Classic::EffectiveSpecId(p);
+        return ::Playerbot::IsTankSpec(p->GetClass(), uint16(spec)) ? kLfgRoleTank
+             : ::Playerbot::IsHealerSpec(p->GetClass(), uint16(spec)) ? kLfgRoleHealer : kLfgRoleDamage;
+    }
+
+    // A world bot listed for a role its spec does not play is switched to that role's spec (the virtual spec and its talent build,
+    // as the dungeon queue's role tags do in BotPopulationManager). Without it the bot kept its spec, its own tick put its party role
+    // back to the spec's (State_InGroup set_role_no_lfg) and it played the spec: the listed healer dealt damage. A companion (an owner's
+    // bot) keeps the role its owner gave it.
+    void PlayListedRole(Player* bot, uint8 role)
+    {
+        if (!bot->GetSession() || !bot->GetSession()->IsBot() || SpecRoleBit(bot) == role)
+            return;
+        uint64 const id = bot->GetGUID().GetCounter();
+        if (Playerbot::Services::Owners().GetOwner(id).account_id != 0)
+            return;
+        uint8 const cls = bot->GetClass();
+        uint32 const before = ::Playerbot::Classic::EffectiveSpecId(bot);
+        uint32 const spec = role == kLfgRoleTank ? ::Playerbot::TankSpecForClass(cls)
+                          : role == kLfgRoleHealer ? ::Playerbot::HealerSpecForClass(cls) : ::Playerbot::DpsSpecForClass(cls);
+        if (!spec)
+            return;
+        if (::Playerbot::Classic::IsSingleSpecClass(cls))
+        {
+            ::Playerbot::Classic::SetSpecOverride(bot, spec);
+            ::Playerbot::API(bot).apply_classic_talents();
+        }
+        else if (ChrSpecializationEntry const* entry = sChrSpecializationStore.LookupEntry(spec))
+            bot->ActivateTalentGroup(entry);
+        Playerbot::Role const botRole = role == kLfgRoleTank ? Playerbot::Role::Tank : role == kLfgRoleHealer ? Playerbot::Role::Healer : Playerbot::Role::Dps;
+        if (Playerbot::BotAI* ai = Playerbot::Services::Registry().ai(id); ai && ai->role_override() != Playerbot::Role::Unknown)
+            ai->set_role_override(botRole);
+        TC_LOG_INFO("playerbot.v2", "[lfg] listed bot {} (class {} L{}) takes the {} place: spec {} -> {}{}", bot->GetName(), uint32(cls),
+                    uint32(bot->GetLevel()), role == kLfgRoleTank ? "tank" : role == kLfgRoleHealer ? "healer" : "damage", before, spec,
+                    ::Playerbot::Classic::EffectiveSpecId(bot) == spec ? "" : " (refused: spec unchanged)");
+    }
+
     LfgRoleGap AssignListedRoles(Group* group, LfgRoleGap have)
     {
         std::vector<Player*> members;
+        std::vector<ListedMember> plan;
         for (GroupReference const& ref : group->GetMembers())
             if (Player* member = ref.GetSource())
-                members.push_back(member);
-        LfgRoleGap got;
-        auto assign = [&](uint8 (*fit)(uint8), uint8 mask, uint8 count, uint8& filled)
-        {
-            std::ranges::stable_sort(members, [&](Player* a, Player* b) { return fit(a->GetClass()) > fit(b->GetClass()); });
-            for (auto it = members.begin(); it != members.end() && count && fit((*it)->GetClass()); )
             {
-                group->SetLfgRoles((*it)->GetGUID(), mask);
-                it = members.erase(it);
-                --count;
-                ++filled;
+                members.push_back(member);
+                plan.push_back(ListedMember{ TankFit(member->GetClass()), HealerFit(member->GetClass()), SpecRoleBit(member) });
             }
-        };
-        assign(TankFit, kLfgRoleTank, have.tank, got.tank);
-        assign(HealerFit, kLfgRoleHealer, have.healer, got.healer);
-        for (Player* member : members)
-            group->SetLfgRoles(member->GetGUID(), kLfgRoleDamage);
+        std::vector<uint8> const roles = PlanListedRoles(plan, have.tank, have.healer);
+        LfgRoleGap got;
+        for (size_t i = 0; i < members.size(); ++i)
+        {
+            PlayListedRole(members[i], roles[i]);
+            group->SetLfgRoles(members[i]->GetGUID(), roles[i]);
+            if (roles[i] == kLfgRoleTank)   ++got.tank;
+            if (roles[i] == kLfgRoleHealer) ++got.healer;
+        }
         return got;
     }
 

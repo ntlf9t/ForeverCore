@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <span>
+#include <vector>
 
 namespace Playerbot::V2
 {
@@ -128,6 +129,28 @@ inline uint8 LfgRoleForClass(uint8 cls, uint8 mask)
     return uint8(mask & (kLfgRoleTank | kLfgRoleHealer | kLfgRoleDamage) & LfgClassRoles(cls));
 }
 
+// What a member counts as when nothing better is known: warriors tank, priests heal, the rest deal damage.
+inline uint8 LfgDefaultRoleForClass(uint8 cls)
+{
+    return cls == 1 ? kLfgRoleTank : cls == 5 ? kLfgRoleHealer : kLfgRoleDamage;
+}
+
+// The role a member counts as when the bots fill a group: the role the group carries for them, else the role they picked (the
+// leader's pick in the finder), else the role they play (a bot: its pinned role or spec; a player: what their bought talents say,
+// 0 when none are bought), else the class's usual role. Each only when the class can play it. Before, a member without a group role
+// counted by class alone: a Shadow priest player counted as the healer and no healer bot came; a Holy paladin counted as damage and
+// one more healer came than the group needed.
+inline uint8 LfgMemberRole(uint8 cls, uint8 groupRoles, uint8 pickedRole, uint8 playedRole)
+{
+    if (uint8 const r = LfgRoleForClass(cls, groupRoles))
+        return r;
+    if (uint8 const r = LfgRoleForClass(cls, pickedRole))
+        return r;
+    if (uint8 const r = LfgRoleForClass(cls, playedRole))
+        return r;
+    return LfgDefaultRoleForClass(cls);
+}
+
 // The places a group of `size` (default a 5-man party) still lacks after its members have taken theirs (PlanLfgSeats).
 inline LfgRoleGap ComputeLfgRoleGap(std::span<uint8 const> memberRoles, uint32 size = kLfgMinPartySize)
 {
@@ -144,5 +167,48 @@ inline LfgFillAction DecideLfgFill(int32 msLeft, uint32 realInRange, bool instan
     if (instantFillIfNobody && realInRange == 0)
         return LfgFillAction::FillNow;
     return msLeft <= 0 ? LfgFillAction::FillAfterWait : LfgFillAction::Wait;
+}
+
+// One member of a bot group about to be listed: how well its class tanks and heals (0 = cannot) and the role its spec plays now
+// (kLfgRoleTank / kLfgRoleHealer / kLfgRoleDamage).
+struct ListedMember
+{
+    uint8 tankFit = 0, healerFit = 0;
+    uint8 specRole = kLfgRoleDamage;
+};
+
+// The role each member of a listed bot group gets: `tanks` tank places, then `healers` healer places, the rest damage. A place goes
+// first to a member whose spec already plays that role, then by how well the class fits; a member whose class cannot play it never
+// gets it. The group is built from the first free bots (their archetype role affinity is damage-heavy for every archetype, so the
+// builder's tank and healer passes take nobody), and the old rule went by class alone: a Shadow priest was listed as the healer
+// beside a Holy paladin listed as damage, and each bot then played its spec, so the listed healer never healed (2026-11-27).
+// Returns one mask per member, in order.
+inline std::vector<uint8> PlanListedRoles(std::span<ListedMember const> members, uint8 tanks, uint8 healers)
+{
+    std::vector<uint8> roles(members.size(), 0);
+    auto assign = [&](uint8 role, uint8 count)
+    {
+        std::vector<size_t> order;
+        for (size_t i = 0; i < members.size(); ++i)
+        {
+            uint8 const fit = role == kLfgRoleTank ? members[i].tankFit : members[i].healerFit;
+            if (!roles[i] && fit)
+                order.push_back(i);
+        }
+        auto key = [&](size_t i)
+        {
+            uint8 const fit = role == kLfgRoleTank ? members[i].tankFit : members[i].healerFit;
+            return int(members[i].specRole == role ? 100 : 0) + fit;
+        };
+        std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return key(a) > key(b); });
+        for (size_t i = 0; i < order.size() && count; ++i, --count)
+            roles[order[i]] = role;
+    };
+    assign(kLfgRoleTank, tanks);
+    assign(kLfgRoleHealer, healers);
+    for (uint8& r : roles)
+        if (!r)
+            r = kLfgRoleDamage;
+    return roles;
 }
 } // namespace Playerbot::V2

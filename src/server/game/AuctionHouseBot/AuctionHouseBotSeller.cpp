@@ -83,7 +83,9 @@ bool AuctionBotSeller::Initialize()
             for (VendorItem const& vendorItem : data->m_items)
             {
                 npcItems.insert(vendorItem.item);
-                if (!vendorItem.maxcount)
+                // sold for gold without a limit: a crafter buys it there (Simple Flour). An item that costs a currency
+                // or other items (Arcane Crystal, only at the Black Market agent) still needs the AH.
+                if (!vendorItem.maxcount && !vendorItem.ExtendedCost && vendorItem.Type == ITEM_VENDOR_TYPE_ITEM)
                     unlimitedVendorItems.insert(vendorItem.item);
             }
 
@@ -923,6 +925,14 @@ void AuctionBotSeller::SetItemsAmountForQuality(AuctionQuality quality, uint32 v
         LoadItemsQuantity(_houseConfig[i]);
 }
 
+// The stack a material is stocked in: the item's stock stack (20 Linen Cloth), blues raised to Items.TradeGoods.BlueStackSize.
+uint32 AuctionBotSeller::FullMaterialStack(ItemTemplate const* prototype)
+{
+    return AuctionBotVanilla::MaterialStackSize(prototype->GetQuality(),
+        ItemStackSize::GetStockMaxStackSize(prototype->GetId(), prototype->GetMaxStackSize()), prototype->GetMaxStackSize(),
+        sAuctionBotConfig->GetConfig(CONFIG_AHBOT_ITEMS_TRADEGOODS_BLUE_STACK));
+}
+
 // Creates one listing of itemId in auctionHouse (stack size, random bonus list, price and duration from config).
 bool AuctionBotSeller::PostAuction(SellerConfiguration& config, AuctionHouseObject* auctionHouse, uint32 itemId, CharacterDatabaseTransaction trans, uint32 stackCount)
 {
@@ -994,6 +1004,9 @@ void AuctionBotSeller::AddMinStock(SellerConfiguration& config, AuctionHouseObje
     if (!HasMinStock())
         return;
 
+    // listed: bot listings of each item, any size; fullStacks: those of them that hold a full material stack. The random
+    // fill also lists materials, in stacks of 1 to 20, and counting those made 10 Linen Cloth listings of 2 or 3 cloth
+    // each look like a full stock (PTR 11-27), so only full stacks count toward the material minimum.
     std::unordered_map<uint32, uint32> listed;
     std::unordered_map<uint32, uint32> fullStacks;
     for (auto itr = auctionHouse->GetAuctionsBegin(); itr != auctionHouse->GetAuctionsEnd(); ++itr)
@@ -1029,9 +1042,7 @@ void AuctionBotSeller::AddMinStock(SellerConfiguration& config, AuctionHouseObje
                     TC_LOG_ERROR("ahbot", "AHBot: Missing material template for item {}", itemId);
                     continue;
                 }
-                stackCount = AuctionBotVanilla::MaterialStackSize(proto->GetQuality(),
-                    ItemStackSize::GetStockMaxStackSize(itemId, proto->GetMaxStackSize()), proto->GetMaxStackSize(),
-                    sAuctionBotConfig->GetConfig(CONFIG_AHBOT_ITEMS_TRADEGOODS_BLUE_STACK));
+                stackCount = FullMaterialStack(proto);
             }
             while (have < minStock && budget > 0)
             {

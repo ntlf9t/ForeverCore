@@ -1969,7 +1969,10 @@ std::shared_ptr<BotSnapshot const> BotSnapshotBuilder::Build(Player* p, BotAI* b
         if (IsHealerSpec(cls, uint16(spec))) return Role::Healer;
         return cls != 0 ? Role::Dps : Role::Unknown;
     };
-    snap->group.my_role = infer_role(snap->identity.cls, snap->identity.spec);
+    snap->group.spec_role = infer_role(snap->identity.cls, snap->identity.spec);
+    // A pinned role wins (BotAI::effective_role): the healer moves in State_InCombat, ThreatDiscipline, the interrupt and paladin
+    // rules read my_role and used to see the spec's role while the heal rules saw the pinned one.
+    snap->group.my_role = (bot_ai && bot_ai->role_override() != Role::Unknown) ? bot_ai->role_override() : snap->group.spec_role;
 
     // ---- Vitals ----
     snap->vitals.hp     = static_cast<int32>(p->GetHealth());
@@ -3092,7 +3095,7 @@ std::shared_ptr<BotSnapshot const> BotSnapshotBuilder::Build(Player* p, BotAI* b
     // the target dies, so APL rules that gate on victim() being non-empty
     // would fire offensive abilities on the corpse and burn an intent slot
     // on InvalidTarget. Better to surface no victim and let the InCombat
-    // dispatch retarget via highest_threat_attacker.
+    // dispatch retarget via top_attacker.
     if (Unit* victim = p->GetVictim(); victim && victim->IsAlive())
     {
         snap->combat.victim = victim->GetGUID();
@@ -4421,7 +4424,7 @@ std::shared_ptr<BotSnapshot const> BotSnapshotBuilder::Build(Player* p, BotAI* b
         // never validates hostility, so a confused unit (2026-06-11: a
         // groupmate's hunter pet mid friendly-fire cascade) can sit in the
         // list. Surfacing it would have counterattack pickers
-        // (highest_threat_attacker, under-attack engage) re-target the
+        // (top_attacker, under-attack engage) re-target the
         // friendly and re-seed the cascade. Hostile-but-currently-
         // unattackable attackers (immunity phases) stay visible so
         // defensive rules still see the threat.
@@ -4609,7 +4612,7 @@ std::shared_ptr<BotSnapshot const> BotSnapshotBuilder::Build(Player* p, BotAI* b
     }
     // Sort: attackers currently targeting *us* come first (those generate the
     // most pressure), then by max_hp descending (biggest threat = biggest mob).
-    // BotSnapshotView::highest_threat_attacker() takes attackers.front().
+    // BotSnapshotView::top_attacker() takes the first fightable one. Not a threat order: threat per mob is NearbyUnit::my_threat.
     {
         const ObjectGuid self = snap->guid;
         std::sort(snap->combat.attackers.begin(), snap->combat.attackers.end(),

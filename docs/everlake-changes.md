@@ -123,6 +123,8 @@ the retail rule back without a build error.
 | Auction house bot keeps profession materials in stock, priced from live (TSM) | `AuctionBotSeller::AddMinStock` + `AuctionBotVanilla::IsProfessionMaterial` (`AuctionHouseBot.Items.TradeGoods.MinStock`), `zz-forever-bots.conf` (`MarketPrices = 1`, `TradeGoods.MinStock = 10`), test `tests/game/AuctionBotMarketPrice.cpp` | **Silent:** mats show up only by chance, half of them single pieces, and crafters can't level from the house |
 | Riding 100g / 1,000g at Friendly | `sql/custom/world/2026_11_19_81_world_forever_riding_prices.sql` | Prices back to 90g / 900g (the Honored price) |
 | Raids Forever hasn't released are closed: Molten Core, Blackwing Lair, Zul'Gurub, both Ahn'Qiraj raids, Naxxramas, and Onyxia until 2026-12-09; their dead-end quests are hidden | `sql/custom/world/2026_11_19_83_world_everlake_close_vanilla_raids.sql` (`disables` map and quest rows) | **Silent:** players can enter raids live doesn't have and pick up quests they can't finish |
+| Onyxia's Lair opens by itself on 2026-12-09 15:00 UTC: game event 131 lifts the lair's map disable and the six Head of Onyxia quest disables (`disables_game_event`) | `DisableMgr::IsDisabledFor` + `LoadLiftingEvents`, `DisableMgr::IsLiftedLater` in `ObjectMgr::LoadQuests`, `sql/custom/world/2026_11_27_01_world_everlake_onyxia_opens.sql` | **Silent:** Onyxia stays closed after 12-09, or her head quests open without their chain links |
+| Quel'Serrar: Onyxia's Flame Breath turns the placed Ancient Unfired Sword (179561) into the Ancient Heated Blade (179562) | `classic_boss_onyxia::OnSpellCast` | **Silent:** The Forging of Quel'Serrar can't be finished |
 
 Check after a merge:
 
@@ -210,3 +212,19 @@ Everlake's Molten Core drops the Forever tier 1 copies 288823-288894 (world data
 | `sql/custom/hotfixes/2026_11_21_86_hotfixes_forever_blackwing_lair_armor.sql` | Only the end: the sell prices of 16849-16868 and `hotfix_data` 26112720-26112739 (our copy already stops before it) |
 
 If a later Karrz file writes an `item_sparse` row for one of the 72 ids in 16795-16868, leave that row out too.
+
+## Consumable stacking as on live Forever (2026-11-27)
+
+Live Forever lets any number of elixirs and scrolls be up at once, but each stat counts only its strongest elixir, scroll,
+Juju or raid buff (wowsims/forever R-0054, EV-0185). Upstream still has the later-expansion rules (one scroll at a time,
+battle/guardian elixirs), so a merge can bring them back silently.
+
+| Hook | Where | If it is lost |
+|---|---|---|
+| `SPELL_SPECIFIC_SCROLL` left out of the exclusive cases | `SpellInfo::IsAuraExclusiveBySpecificWith` | **Silent:** a second scroll replaces the first again |
+| Group 1400920 pinned to `SPELL_AURA_MOD_STAT` (beside 1400910's crit pin) | `SpellMgr::LoadSpellGroupStackRules` | Load guesses the aura from the group; still stat today, but no longer stated |
+| Groups 1400920-1400926 | `sql/custom/world/2026_11_27_10_world_forever_consumable_stacking.sql` | **Silent:** same-stat elixirs and scrolls add up, flasks stack |
+| Vanilla elixirs out of groups 1 and 2 | `sql/updates/world/master/2026_10_26_55_world_classic_aura_exclusivity.sql` | **Silent:** a flask blocks every elixir again |
+
+Check in game: Elixir of the Mongoose and Elixir of Ferocity up together give Mongoose's 25 Agility and Ferocity's 18
+Strength (not 43 Agility), and Scroll of Agility IV and Scroll of Strength IV stay up together.

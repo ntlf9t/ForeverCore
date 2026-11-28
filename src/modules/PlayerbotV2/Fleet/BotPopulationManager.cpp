@@ -31,6 +31,7 @@
 #include "../Bot/BotRegistry.h"  // walking online bot AIs
 #include "../Bot/BotTextMgr.h"   // BotChatter::SayGoodbye (a released companion)
 #include "../Bot/ClassTables.h"  // IsTankSpec / TankSpecForClass etc.
+#include "../LfgBotFill.h"       // FinderTankLevel
 #include "../Bot/Formation.h"   // companion slots
 #include "../Bot/World/HunterPetsByRace.h"   // companion hunter pet
 #include "PetDefines.h"   // PetStable (HunterOwnsAnyPet)
@@ -1514,9 +1515,9 @@ void BotPopulationManager::EnsureBotHunterPet(Player* p)
         TC_LOG_WARN("playerbot.v2", "[hunter_pet] {} L{} has no pet and entry {} is not a tameable beast in this data", p->GetName(), uint32(p->GetLevel()), entry);
 }
 
-void BotPopulationManager::QueueCompanionSetup(BotId bot, uint64 owner_guid_low, uint8 role)
+void BotPopulationManager::QueueCompanionSetup(BotId bot, uint64 owner_guid_low, uint8 role, uint8 min_level)
 {
-    pending_companions_[bot] = PendingCompanion{ owner_guid_low, role, getMSTime() };
+    pending_companions_[bot] = PendingCompanion{ owner_guid_low, role, getMSTime(), min_level };
 }
 
 void BotPopulationManager::DrainLedWorldBotReleases()
@@ -1764,6 +1765,7 @@ void BotPopulationManager::DrainCompanionSetups()
     if (pending_companions_.empty())
         return;
     constexpr uint32 kCompanionLoginTimeoutMs = 60u * 1000u;
+    constexpr uint32 kCompanionLoginInFlightTimeoutMs = 5u * 60u * 1000u;
     for (auto it = pending_companions_.begin(); it != pending_companions_.end();)
     {
         BotId const id = it->first;
@@ -1773,10 +1775,21 @@ void BotPopulationManager::DrainCompanionSetups()
         if (!bot || !bot->IsInWorld() || !Services::Registry().has(id))
         {
             // queued_ms is getMSTime(); OnWorldTick's now_ms counts from the module's first tick, so compare on one clock.
-            if (getMSTimeDiff(pending.queued_ms, getMSTime()) > kCompanionLoginTimeoutMs)
+            // A login still in flight (its session is open: a slow character load while the database is busy) is waited for longer:
+            // dropped at 60 s, the bot came into the world later unlevelled, ungrouped and with no role, and stood where it was made.
+            uint32 const waited = getMSTimeDiff(pending.queued_ms, getMSTime());
+            bool const inFlight = Services::SessionMgr().IsHeadless(ObjectGuid::Create<HighGuid::Player>(id));
+            if (waited > (inFlight ? kCompanionLoginInFlightTimeoutMs : kCompanionLoginTimeoutMs))
             {
-                TC_LOG_WARN("playerbot.v2", "[Companion] bot {} did not enter the world within {}s, setup dropped",
-                            id, kCompanionLoginTimeoutMs / 1000u);
+                TC_LOG_WARN("playerbot.v2", "[Companion] bot {} did not enter the world within {}s (login {}), setup dropped",
+                            id, waited / 1000u, inFlight ? "still in flight" : "not started or refused");
+                if (Player* owner = ObjectAccessor::FindConnectedPlayer(ObjectGuid::Create<HighGuid::Player>(pending.owner_guid_low)))
+                {
+                    std::string name;
+                    sCharacterCache->GetCharacterNameByGuid(ObjectGuid::Create<HighGuid::Player>(id), name);
+                    Playerbot::BotLanguage::LocalizedHandler(owner->GetSession()).PSendSysMessage(
+                        "%s could not log in in time. `.bot call %s` tries again.", name.c_str(), name.c_str());
+                }
                 it = pending_companions_.erase(it);
             }
             else
@@ -1790,7 +1803,7 @@ void BotPopulationManager::DrainCompanionSetups()
             TC_LOG_INFO("playerbot.v2", "[Companion] {} logged in but its owner is offline, left as created", bot->GetName());
             continue;
         }
-        FinishCompanionSetup(bot, owner, pending.role);
+        FinishCompanionSetup(bot, owner, pending.role, pending.min_level);
     }
 }
 
@@ -1951,7 +1964,7 @@ std::string JoinOwnerGroup(Player* owner, Player* bot)
 
 } // namespace
 
-void BotPopulationManager::FinishCompanionSetup(Player* bot, Player* owner, uint8 role_value)
+void BotPopulationManager::FinishCompanionSetup(Player* bot, Player* owner, uint8 role_value, uint8 min_level)
 {
     BotId const id = bot->GetGUID().GetCounter();
     uint8 const old_level = bot->GetLevel();
@@ -1963,9 +1976,21 @@ void BotPopulationManager::FinishCompanionSetup(Player* bot, Player* owner, uint
     ::Playerbot::Result talents = ::Playerbot::Result::Ok;
     if (!own_character)
     {
-        if (owner->GetLevel() > old_level)
+        // A tank brought into (or for) a dungeon joins at the top of the dungeon's level range (Playerbot.Lfg.TankAtDungeonTop): the
+        // finder says which dungeon in `min_level`; one added or called while the owner is inside a dungeon takes that dungeon's.
+        uint8 target = owner->GetLevel();
+        if (!min_level && owner->GetMap() && owner->GetMap()->IsDungeon()
+            && (Role(role_value) == Role::Tank || (Role(role_value) == Role::Unknown && Services::Owners().DeclaredRole(id) == Role::Tank)))
+            min_level = FinderTankLevel(owner, {}, owner->GetMapId());
+        if (min_level > target)
         {
-            bot->GiveLevel(owner->GetLevel());
+            target = std::min(min_level, ::Playerbot::MaxPlayerLevel());
+            TC_LOG_INFO("playerbot.v2", "[Companion] {} (tank) joins {} at level {}, the top of the dungeon (owner level {})",
+                        bot->GetName(), owner->GetName(), uint32(target), uint32(owner->GetLevel()));
+        }
+        if (target > old_level)
+        {
+            bot->GiveLevel(target);
             bot->InitTalentForLevel();
             bot->SetXP(0);
         }

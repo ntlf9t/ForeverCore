@@ -359,6 +359,7 @@ void ConfigReader::apply_from_loaded_config()
         "506880:2994:48:55,508160:2970:35:42,508416:3039:40:47";
     lfg_bot_groups_activities_ = V2::ParseListedActivities(c.GetStringDefault("Playerbot.Lfg.BotGroups.Activities", kDefaultListedActivities, true));
     lfg_finder_enable_        = c.GetBoolDefault("Playerbot.Lfg.Finder.Enable", true, true);
+    lfg_tank_at_dungeon_top_  = c.GetBoolDefault("Playerbot.Lfg.TankAtDungeonTop", true, true);
     // empty = the doors named in DungeonFinderPlan.h
     lfg_finder_entrances_     = V2::ParseFinderEntrances(c.GetStringDefault("Playerbot.Lfg.Finder.Entrances", "", true));
     bhv_bg_human_priority_    = c.GetBoolDefault("Playerbot.Behavior.BgHumanPriority", true, true);
@@ -378,6 +379,7 @@ void ConfigReader::apply_from_loaded_config()
     bhv_fly_with_owner_       = c.GetBoolDefault("Playerbot.Behavior.FlyWithOwner", true, true);
     bhv_ride_with_owner_      = c.GetBoolDefault("Playerbot.Behavior.RideWithOwner", true, true);
     bhv_catch_up_to_owner_    = c.GetBoolDefault("Playerbot.Behavior.CatchUpToOwner", true, true);
+    bhv_healer_says_why_      = c.GetBoolDefault("Playerbot.Behavior.HealerSaysWhy", true, true);
     bhv_follow_owner_steps_   = c.GetBoolDefault("Playerbot.Behavior.FollowOwnerSteps", true, true);
     bhv_passive_leash_yd_     = std::max(0.0f, float(c.GetFloatDefault("Playerbot.Behavior.PassiveLeashYd", 25.0f, true)));
     bhv_aggressive_radius_yd_ = std::max(1.0f, float(c.GetFloatDefault("Playerbot.Behavior.AggressiveRadiusYd", 10.0f, true)));
