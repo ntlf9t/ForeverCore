@@ -549,8 +549,8 @@ void CharacterDatabaseConnection::DoPrepareStatements()
         "groupType=VALUES(groupType), difficulty=VALUES(difficulty), raidDifficulty=VALUES(raidDifficulty), legacyRaidDifficulty=VALUES(legacyRaidDifficulty), "
         "masterLooterGuid=VALUES(masterLooterGuid), pingRestriction=VALUES(pingRestriction)", CONNECTION_ASYNC);
     PrepareStatement(CHAR_INS_GROUP_MEMBER, "INSERT INTO group_member (guid, memberGuid, memberFlags, subgroup, roles) VALUES(?, ?, ?, ?, ?) "
-        "ON DUPLICATE KEY UPDATE guid=VALUES(guid), memberFlags=VALUES(memberFlags), subgroup=VALUES(subgroup), roles=VALUES(roles)", CONNECTION_ASYNC);
-    PrepareStatement(CHAR_DEL_GROUP_MEMBER, "DELETE FROM group_member WHERE memberGuid = ?", CONNECTION_ASYNC);
+        "ON DUPLICATE KEY UPDATE guid=VALUES(guid), memberFlags=VALUES(memberFlags), subgroup=VALUES(subgroup), roles=VALUES(roles)", CONNECTION_BOTH);
+    PrepareStatement(CHAR_DEL_GROUP_MEMBER, "DELETE FROM group_member WHERE memberGuid = ?", CONNECTION_BOTH);
     PrepareStatement(CHAR_UPD_GROUP_LEADER, "UPDATE `groups` SET leaderGuid = ? WHERE guid = ?", CONNECTION_ASYNC);
     PrepareStatement(CHAR_UPD_GROUP_TYPE, "UPDATE `groups` SET groupType = ? WHERE guid = ?", CONNECTION_ASYNC);
     PrepareStatement(CHAR_UPD_GROUP_MEMBER_SUBGROUP, "UPDATE group_member SET subgroup = ? WHERE memberGuid = ?", CONNECTION_ASYNC);
