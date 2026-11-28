@@ -23,10 +23,11 @@
 #include "GameObject.h"
 #include "GameObjectAI.h"
 #include "InstanceScript.h"
+#include "ObjectAccessor.h"
 #include "Player.h"
 #include "QuaternionData.h"
 #include "ScriptedCreature.h"
-#include <list>
+#include <set>
 
 namespace
 {
@@ -87,6 +88,7 @@ struct classic_boss_cannon_master_willey : public ScriptedAI
     uint32 m_uiPummelTimer = 0;
     uint32 m_uiShootTimer = 0;
     uint32 m_uiSummonRiflemanTimer = 0;
+    std::set<ObjectGuid> m_riflemen;
 
     void Reset() override
     {
@@ -108,6 +110,7 @@ struct classic_boss_cannon_master_willey : public ScriptedAI
 
     void JustDied(Unit* /*killer*/) override
     {
+        DespawnRiflemen();
         ToggleGate(true);
     }
 
@@ -128,17 +131,27 @@ struct classic_boss_cannon_master_willey : public ScriptedAI
 
     void JustSummoned(Creature* summon) override
     {
+        m_riflemen.insert(summon->GetGUID());
         CreatureAI::DoZoneInCombat(summon);     // VMaNGOS SetInCombatWithZone
     }
 
     void EnterEvadeMode(EvadeReason why) override
     {
-        std::list<Creature*> RiflemanList;
-        me->GetCreatureListWithEntryInGrid(RiflemanList, NPC_CRIMSON_RIFLEMAN, 200.0f);
-        for (Creature* rifleman : RiflemanList)
-            rifleman->DespawnOrUnsummon();
-
+        DespawnRiflemen();
         ScriptedAI::EnterEvadeMode(why);
+    }
+
+    void DespawnRiflemen()
+    {
+        for (ObjectGuid const& guid : m_riflemen)
+        {
+            if (Creature* rifleman = ObjectAccessor::GetCreature(*me, guid))
+            {
+                rifleman->CombatStop(true);
+                rifleman->DespawnOrUnsummon(1ms);
+            }
+        }
+        m_riflemen.clear();
     }
 
     void UpdateAI(uint32 diff) override

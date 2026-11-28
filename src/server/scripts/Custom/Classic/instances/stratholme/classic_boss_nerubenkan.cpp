@@ -27,6 +27,7 @@
 #include "TemporarySummon.h"
 #include "ThreatManager.h"
 #include "classic_stratholme.h"
+#include <set>
 
 namespace
 {
@@ -51,6 +52,7 @@ struct classic_boss_nerubenkan : public ScriptedAI
 
     ObjectGuid WebbedPlayerGuid;
     float WebbedPlayerAggro = 0.0f;
+    std::set<ObjectGuid> m_scarabs;
 
     void Reset() override
     {
@@ -65,7 +67,10 @@ struct classic_boss_nerubenkan : public ScriptedAI
     // VMaNGOS DoSpawnCreature(entry, dist, type, despawn): summon at a random point within dist
     Creature* SpawnScarab(uint32 entry)
     {
-        return me->SummonCreature(entry, me->GetRandomPoint(me->GetPosition(), 10.0f), TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 10000ms);
+        Creature* scarab = me->SummonCreature(entry, me->GetRandomPoint(me->GetPosition(), 10.0f), TEMPSUMMON_TIMED_DESPAWN_OUT_OF_COMBAT, 10000ms);
+        if (scarab)
+            m_scarabs.insert(scarab->GetGUID());
+        return scarab;
     }
 
     void RaiseUndeadScarab(Unit* victim, bool crypt)
@@ -104,8 +109,29 @@ struct classic_boss_nerubenkan : public ScriptedAI
 
     void JustDied(Unit* /*killer*/) override
     {
+        DespawnScarabs();
+
         if (InstanceScript* instance = me->GetInstanceScript())
             instance->SetData(TYPE_NERUB, DONE);
+    }
+
+    void EnterEvadeMode(EvadeReason why) override
+    {
+        DespawnScarabs();
+        ScriptedAI::EnterEvadeMode(why);
+    }
+
+    void DespawnScarabs()
+    {
+        for (ObjectGuid const& guid : m_scarabs)
+        {
+            if (Creature* scarab = ObjectAccessor::GetCreature(*me, guid))
+            {
+                scarab->CombatStop(true);
+                scarab->DespawnOrUnsummon(1ms);
+            }
+        }
+        m_scarabs.clear();
     }
 
     void UpdateAI(uint32 diff) override

@@ -238,6 +238,7 @@ public:
         std::set<ObjectGuid> crystalsGUID;
         std::set<ObjectGuid> abomnationGUID;
         std::list<ObjectGuid> slaugtherAboGUID;
+        std::set<ObjectGuid> slaughterEventGUID;
         bool m_summoningRammstein;
 
         uint8 m_uiBlackguardCount;
@@ -268,6 +269,7 @@ public:
             crystalsGUID.clear();
             abomnationGUID.clear();
             slaugtherAboGUID.clear();
+            slaughterEventGUID.clear();
 
             m_summoningRammstein = false;
 
@@ -633,6 +635,7 @@ public:
                         {
                             if (TempSummon* pUndead = SummonInMap(NPC_MINDLESS_UNDEAD, 3929.6f + frand(0.0f, 3.0f), -3384.3f + frand(0.0f, 3.0f), 120.0f, 4.88f, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 1800000))
                             {
+                                slaughterEventGUID.insert(pUndead->GetGUID());
                                 Position home = pUndead->GetRandomPoint(Position(4012.0f, -3418.92f, 117.294f), 10.0f);
                                 pUndead->SetHomePosition(home.GetPositionX(), home.GetPositionY(), home.GetPositionZ(), frand(0.0f, 6.0f));
                                 pUndead->GetMotionMaster()->Clear();
@@ -669,6 +672,8 @@ public:
                     }
                     if (uiData == DONE)
                     {
+                        CleanupSlaughterSquareEvent();
+
                         if (GetData(TYPE_BARON_RUN) == IN_PROGRESS)
                         {
                             static uint32 const baronSpells[] =
@@ -805,6 +810,19 @@ public:
             }
             // TODO(classic): VMaNGOS behaviour kept - if the chosen abomination is not loaded the timer is not reset and a
             //                new one is picked on the next update.
+        }
+
+        void CleanupSlaughterSquareEvent()
+        {
+            for (ObjectGuid const& guid : slaughterEventGUID)
+            {
+                if (Creature* creature = instance->GetCreature(guid))
+                {
+                    creature->CombatStop(true);
+                    creature->DespawnOrUnsummon(1ms);
+                }
+            }
+            slaughterEventGUID.clear();
         }
 
         void CastUltimatumOnPlayers(uint32 spellId)
@@ -1000,6 +1018,7 @@ public:
                             {
                                 if (Creature* pBlackGuard = pBaron->SummonCreature(NPC_BLACK_GUARD, 4032.84f + float(urand(0, 2)), -3380.567f + float(urand(0, 2)), 119.739571f, 4.7614f, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 1800000ms))
                                 {
+                                    slaughterEventGUID.insert(pBlackGuard->GetGUID());
                                     pBlackGuard->GetMotionMaster()->MovePoint(0, 4033.34f, -3419.75f, 116.35f);
                                     pBlackGuard->SetHomePosition(4033.34f, -3419.75f, 116.35f, 4.80f);
                                     if (i == 0)
