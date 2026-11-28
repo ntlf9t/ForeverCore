@@ -466,8 +466,6 @@ void WorldSession::HandleMailTakeItem(WorldPackets::Mail::MailTakeItem& takeItem
         return;
     }
 
-    uint64 AttachID = takeItem.AttachID;
-
     if (!CanOpenMailBox(takeItem.Mailbox))
         return;
 
