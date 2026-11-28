@@ -2101,17 +2101,21 @@ Player* MomentListener(Player* bot)
     return first;
 }
 
-// The language a player reads the bots in ("ruRU", "enUS"): his `.bot language` choice, else his game client's
+// The language a player reads the bots in ("ruRU", "zhCN", "enUS"): his `.bot language` choice, else his game client's
 // (BotLanguage::LangOf, the same as every translated bot line). Not the session's DBC locale: on a realm without the
 // Russian client data that is the realm's own (enUS), so a Russian client was told to the program as enUS and got English
 // street talk, posts and moments (cyborgx5, GitHub #12, 2026-11-16).
 char const* ReaderLocale(Player const* player)
 {
-    return BotLanguage::LangOf(player) == Locale::Lang::Ru ? "ruRU" : "enUS";
+    switch (BotLanguage::LangOf(player))
+    {
+        case Locale::Lang::Ru: return "ruRU";
+        case Locale::Lang::Zh: return "zhCN";
+        default:               return "enUS";
+    }
 }
 
-// The program answers a Russian client in Russian when his line gives no language of its own (a moment, "ok", a link).
-// GLIPT greeted his group in Russian and got English (2026-11-09).
+// The program uses the reader's locale when the line has none of its own (a moment, "ok", a link).
 std::string ClientLocale(Player const* player)
 {
     return ReaderLocale(player);
@@ -2121,17 +2125,33 @@ std::string ClientLocale(Player const* player)
 template <typename Players>
 std::string MostReadLocale(Players const& players)
 {
-    uint32 ru = 0, en = 0;
+    uint32 ru = 0, zh = 0, en = 0;
     for (Player const* p : players)
         if (p && p->GetSession() && !Services::Registry().has(p->GetGUID().GetCounter()))
-            ++(BotLanguage::LangOf(p) == Locale::Lang::Ru ? ru : en);
-    if (!ru && !en)
-        return sWorld->GetDefaultDbcLocale() == LOCALE_ruRU ? "ruRU" : "enUS";
-    return ru > en ? "ruRU" : "enUS";
+        {
+            switch (BotLanguage::LangOf(p))
+            {
+                case Locale::Lang::Ru: ++ru; break;
+                case Locale::Lang::Zh: ++zh; break;
+                default:               ++en; break;
+            }
+        }
+    if (!ru && !zh && !en)
+    {
+        LocaleConstant const locale = sWorld->GetDefaultDbcLocale();
+        if (locale == LOCALE_ruRU)
+            return "ruRU";
+        if (locale == LOCALE_zhCN)
+            return "zhCN";
+        return "enUS";
+    }
+    if (zh > ru && zh > en)
+        return "zhCN";
+    return ru > zh && ru > en ? "ruRU" : "enUS";
 }
 
 // The language most real players on the bot's map read, for lines no one player asked for (a street talk, a General or
-// Trade post): a Russian realm got English posts (Geshka, 2026-11-09).
+// Trade post): a localized realm must receive posts in the majority locale.
 std::string ListenersLocale(Player const* bot)
 {
     std::vector<Player const*> players;

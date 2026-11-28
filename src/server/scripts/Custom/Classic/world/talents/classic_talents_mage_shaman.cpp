@@ -2140,7 +2140,8 @@ void AddSC_classic_talents_mage_shaman()
     RegisterSpellScript(classic_spell_mage_arcane_concentration);
     RegisterSpellScript(classic_spell_mage_frostbite);
     RegisterSpellScript(classic_spell_mage_armor_chill);
-    RegisterSpellAndAuraScriptPair(classic_spell_mage_fire_power, classic_spell_mage_fire_power_aura);
+    RegisterSpellScript(classic_spell_mage_fire_power);
+    RegisterSpellScript(classic_spell_mage_fire_power_aura);
     RegisterSpellScript(classic_spell_mage_arcane_wrath);
     RegisterSpellScript(classic_spell_mage_frost_ward_absorb);
     RegisterSpellScript(classic_spell_mage_winters_chill);

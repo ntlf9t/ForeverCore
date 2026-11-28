@@ -54,6 +54,16 @@ void WorldSession::HandleBankerActivateOpcode(WorldPackets::Bank::BankerActivate
     if (bankerActivate.InteractionType != PlayerInteractionType::Banker && bankerActivate.InteractionType != PlayerInteractionType::CharacterBanker)
         return;
 
+    InteractionData& interaction = GetPlayer()->PlayerTalkClass->GetInteractionData();
+    bool isPortableBank = bankerActivate.Banker == GetPlayer()->GetGUID()
+        && bankerActivate.InteractionType == PlayerInteractionType::CharacterBanker
+        && interaction.IsInteractingWith(bankerActivate.Banker, PlayerInteractionType::CharacterBanker);
+    if (isPortableBank)
+    {
+        SendShowBank(bankerActivate.Banker, PlayerInteractionType::CharacterBanker);
+        return;
+    }
+
     Creature* unit = GetPlayer()->GetNPCIfCanInteractWith(bankerActivate.Banker, UNIT_NPC_FLAG_ACCOUNT_BANKER | UNIT_NPC_FLAG_BANKER, UNIT_NPC_FLAG_2_NONE);
     if (!unit)
     {

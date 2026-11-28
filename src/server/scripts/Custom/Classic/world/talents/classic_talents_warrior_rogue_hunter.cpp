@@ -2379,12 +2379,6 @@ class classic_spell_rog_improved_expose_armor : public AuraScript
             if (cost.Power == POWER_COMBO_POINTS)
                 comboCost = cost.Amount;
 
-        static std::atomic<uint32> logged{ 0 };
-        if (logged.fetch_add(1) < 200)
-            TC_LOG_ERROR("scripts.classic", "Improved Expose Armor: proc check for spell {} phase {:#x} hit {:#x}, combo cost {}, needed {}, refund {}, points now {}",
-                spell->GetSpellInfo()->Id, uint32(eventInfo.GetSpellPhaseMask()), uint32(eventInfo.GetHitMask()), comboCost, required->GetAmountAsInt(),
-                GetEffect(EFFECT_1) ? GetEffect(EFFECT_1)->GetAmountAsInt() : -1, GetTarget()->GetPower(POWER_COMBO_POINTS));
-
         return comboCost >= required->GetAmountAsInt();
     }
 
@@ -2393,24 +2387,13 @@ class classic_spell_rog_improved_expose_armor : public AuraScript
     {
         PreventDefaultAction();
         Unit* target = GetTarget();
-        int32 const before = target->GetPower(POWER_COMBO_POINTS);
         target->ModifyPower(POWER_COMBO_POINTS, aurEff->GetAmountAsInt());
-        static std::atomic<uint32> logged{ 0 };
-        if (logged.fetch_add(1) < 200)
-            TC_LOG_ERROR("scripts.classic", "Improved Expose Armor: refund of {} points, points {} -> {}", aurEff->GetAmountAsInt(), before, target->GetPower(POWER_COMBO_POINTS));
-    }
-
-    // Effect 2 only carries the required point count; it must not reach the default trigger handler (it names no spell).
-    void HandleRequirementProc(AuraEffect const* /*aurEff*/, ProcEventInfo& /*eventInfo*/)
-    {
-        PreventDefaultAction();
     }
 
     void Register() override
     {
         DoCheckProc += AuraCheckProcFn(classic_spell_rog_improved_expose_armor::CheckProc);
         OnEffectProc += AuraEffectProcFn(classic_spell_rog_improved_expose_armor::HandleProc, EFFECT_1, SPELL_AURA_PROC_TRIGGER_SPELL_WITH_VALUE);
-        OnEffectProc += AuraEffectProcFn(classic_spell_rog_improved_expose_armor::HandleRequirementProc, EFFECT_2, SPELL_AURA_PROC_TRIGGER_SPELL_WITH_VALUE);
     }
 };
 

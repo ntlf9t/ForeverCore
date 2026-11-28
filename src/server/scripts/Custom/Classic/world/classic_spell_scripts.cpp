@@ -49,6 +49,7 @@
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "SpellScript.h"
+#include "TemporarySummon.h"
 #include "ThreatManager.h"
 #include "Unit.h"
 #include "World.h"
@@ -58,6 +59,46 @@
 #include <cmath>
 #include <mutex>
 #include <unordered_map>
+
+// Classic talents whose client proc chance is stored in one of their effects. The generic script is intentionally driven by
+// ClassicProcRules: the client rows do not contain the spell filters required by the tooltips.
+class classic_spell_proc_chance_from_effect : public AuraScript
+{
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        AuraEffect const* chance = GetEffect(ClassicProcRules::TalentChanceEffect(GetId()));
+        if (!chance)
+            return false;
+
+        SpellInfo const* spellInfo = eventInfo.GetSpellInfo();
+        Spell const* procSpell = eventInfo.GetProcSpell();
+        DamageInfo const* damageInfo = eventInfo.GetDamageInfo();
+        auto const typeMask = eventInfo.GetTypeMask();
+        uint32 const hitMask = eventInfo.GetHitMask();
+
+        ClassicProcRules::ProcEvent procEvent =
+        {
+            .SpellFamily = spellInfo ? spellInfo->SpellFamilyName : SPELLFAMILY_GENERIC,
+            .SpellFamilyFlags = spellInfo ? spellInfo->SpellFamilyFlags : flag128(),
+            .SchoolMask = eventInfo.GetSchoolMask(),
+            .Blocked = (hitMask & (PROC_HIT_BLOCK | PROC_HIT_FULL_BLOCK)) != 0,
+            .Critical = (hitMask & PROC_HIT_CRITICAL) != 0,
+            .Periodic = (typeMask & (PROC_FLAG_DEAL_HARMFUL_PERIODIC | PROC_FLAG_TAKE_HARMFUL_PERIODIC)) != 0,
+            .Damage = damageInfo && damageInfo->GetDamage() > 0,
+            .FinishingMove = procSpell && procSpell->GetPowerTypeCostAmount(POWER_COMBO_POINTS).value_or(0) > 0,
+            .Chill = spellInfo && spellInfo->SpellFamilyName == SPELLFAMILY_MAGE
+                && (spellInfo->SpellFamilyFlags[0] & 0x100000)
+                && spellInfo->HasAura(SPELL_AURA_MOD_DECREASE_SPEED)
+        };
+
+        return ClassicProcRules::TalentProcMatches(GetId(), procEvent) && roll_chance(chance->GetAmount());
+    }
+
+    void Register() override
+    {
+        DoCheckProc += AuraCheckProcFn(classic_spell_proc_chance_from_effect::CheckProc);
+    }
+};
 
 /*######
 ## classic_spell_ground_area_damage
@@ -1990,6 +2031,38 @@ public:
     }
 };
 
+static bool ClassicTouchOfTheGraveProcAllowed(ProcEventInfo& eventInfo);
+
+// Item procs that only fire from a hit with a damage component. A damage-over-time spell counts when it lands, but its periodic ticks do not.
+class classic_spell_item_proc_damage_component : public AuraScript
+{
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        return ClassicTouchOfTheGraveProcAllowed(eventInfo);
+    }
+
+    void Register() override
+    {
+        DoCheckProc += AuraCheckProcFn(classic_spell_item_proc_damage_component::CheckProc);
+    }
+};
+
+// 1318323 - Scented Runewood Brooch: the proc is limited to Furbolg targets.
+class classic_spell_item_scented_runewood_brooch : public AuraScript
+{
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        Creature const* creature = eventInfo.GetActionTarget() ? eventInfo.GetActionTarget()->ToCreature() : nullptr;
+        return creature && creature->GetCreatureType() == CREATURE_TYPE_HUMANOID
+            && std::string_view(creature->GetName()).find("Furbolg") != std::string_view::npos;
+    }
+
+    void Register() override
+    {
+        DoCheckProc += AuraCheckProcFn(classic_spell_item_scented_runewood_brooch::CheckProc);
+    }
+};
+
 // 450608 - Nature's Bounty (Wildheart Raiment 5-piece, Feralheart Raiment reissue 4-piece): a dummy that fired nothing. A spell cast
 // that costs mana restores mana (27782), 1 a minute on the cast time (64 of 2,827 casts, measured); a landed white swing gives 27784
 // and a melee hit taken 10 rage (27783), whose rates are unmeasured and take the same row (wowsims/forever, MIT, EV-0144,
@@ -2021,6 +2094,22 @@ class classic_spell_item_natures_bounty : public classic_spell_item_set_proc_man
     {
         classic_spell_item_set_proc_mana_cast::Register();
         OnEffectProc += AuraEffectProcFn(classic_spell_item_natures_bounty::HandleProc, EFFECT_0, SPELL_AURA_DUMMY);
+    }
+};
+
+// 16601 - Fist of Shahram: Shahram is an ownerless-looking summon, but the live spell targets the wielder's unit.
+class classic_spell_fist_of_shahram : public SpellScript
+{
+    void RetargetToSummoner(WorldObject*& target)
+    {
+        if (TempSummon* summon = GetCaster()->ToTempSummon())
+            if (Unit* summoner = summon->GetSummonerUnit())
+                target = summoner;
+    }
+
+    void Register() override
+    {
+        OnObjectTargetSelect += SpellObjectTargetSelectFn(classic_spell_fist_of_shahram::RetargetToSummoner, EFFECT_0, TARGET_UNIT_MASTER);
     }
 };
 
@@ -3482,6 +3571,10 @@ class classic_spell_item_forge_delivery_receipt : public SpellScript
 
 void AddSC_classic_spell_scripts()
 {
+    RegisterSpellScript(classic_spell_proc_chance_from_effect);
+    RegisterSpellScript(classic_spell_fist_of_shahram);
+    RegisterSpellScript(classic_spell_item_proc_damage_component);
+    RegisterSpellScript(classic_spell_item_scented_runewood_brooch);
     RegisterSpellScript(classic_spell_item_versus_bonus);
     RegisterSpellScript(classic_spell_cleave_melee_reach);
     RegisterSpellScript(classic_spell_pal_consecration_tick);
@@ -3493,11 +3586,13 @@ void AddSC_classic_spell_scripts()
     RegisterSpellScript(classic_spell_dru_not_from_shadowmeld);
     RegisterSpellScript(classic_spell_warr_gore_drinker_enrage);
     RegisterSpellScript(classic_spell_undead_touch_of_the_grave);
+    RegisterSpellScriptWithArgs(classic_spell_undead_touch_of_the_grave, "classic_spell_grave_touch");
     RegisterSpellScript(classic_spell_tauren_cultivation);
     RegisterSpellScript(classic_spell_tauren_cultivate_herb);
     new classic_unit_tigers_fury();
     new classic_unit_unflinching_morale();
     RegisterSpellScript(classic_spell_pri_vampiric_embrace);
+    RegisterSpellScript(classic_spell_pri_vampiric_embrace_heal);
     RegisterSpellScript(classic_spell_item_moonshadow_stave);
     RegisterSpellScript(classic_spell_item_argent_defender);
     RegisterSpellScript(classic_spell_item_zandalarian_hero_badge);
