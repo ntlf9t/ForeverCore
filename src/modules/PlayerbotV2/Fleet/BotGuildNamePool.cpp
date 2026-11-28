@@ -5,6 +5,7 @@
 #include "DatabaseEnv.h"
 #include "GuildMgr.h"
 #include "Log.h"
+#include "ObjectMgr.h"
 
 #include <algorithm>
 
@@ -127,6 +128,11 @@ std::string BotGuildNamePool::PickAndReserve(Faction f, uint64 founder_low)
 
     for (std::string const& candidate : candidate_pool(f))
     {
+        // guild.name is varchar(24); keep the candidate pool aligned with
+        // the database column even if ObjectMgr accepts longer charter names.
+        if (candidate.length() > 24 || !ObjectMgr::IsValidCharterName(candidate))
+            continue;
+
         // Skip if already taken by a live guild on the server (TC's
         // sGuildMgr is authoritative — covers both player guilds and
         // bot guilds already in `guild` table from prior sessions).

@@ -1165,6 +1165,10 @@ Guild::~Guild()
 // Creates new guild with default data and saves it to database.
 bool Guild::Create(Player* pLeader, std::string_view name)
 {
+    if (name.empty() || name.length() > 24 || sObjectMgr->IsReservedName(name)
+        || !ObjectMgr::IsValidCharterName(name))
+        return false;
+
     // Check if guild with such name already exists
     if (sGuildMgr->GetGuildByName(name))
         return false;

@@ -549,7 +549,9 @@ bool Group::AddMember(Player* player)
         stmt->setUInt8(3, member.group);
         stmt->setUInt8(4, member.roles);
 
-        CharacterDatabase.Execute(stmt);
+        CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+        trans->Append(stmt);
+        CharacterDatabase.DirectCommitTransaction(trans);
     }
 
     SendUpdate();
@@ -668,7 +670,9 @@ bool Group::RemoveMember(ObjectGuid guid, RemoveMethod method /*= GROUP_REMOVEME
         {
             CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_DEL_GROUP_MEMBER);
             stmt->setUInt64(0, guid.GetCounter());
-            CharacterDatabase.Execute(stmt);
+            CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+            trans->Append(stmt);
+            CharacterDatabase.DirectCommitTransaction(trans);
             DelinkMember(guid);
         }
 

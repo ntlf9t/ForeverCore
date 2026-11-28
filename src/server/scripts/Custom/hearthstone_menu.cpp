@@ -437,27 +437,30 @@ namespace
     // 随身商人：直接打开虚拟阵营商人窗口
     void SummonPortableVendor(Player* player)
     {
-        CloseGossipMenuFor(player);
+        player->PlayerTalkClass->GetGossipMenu().ClearMenu();
 
         if (!player->IsInWorld())
             return;
 
         uint32 entry = player->GetTeam() == ALLIANCE ? PORTABLE_VENDOR_ALLIANCE : PORTABLE_VENDOR_HORDE;
-        player->GetSession()->SendListInventory(player->GetGUID(), entry);
+        player->m_Events.AddEventAtOffset([player, entry]()
+        {
+            player->GetSession()->SendListInventory(player->GetGUID(), entry);
+        }, 100ms);
     }
 
     void ShowPortableBank(Player* player)
     {
-        CloseGossipMenuFor(player);
+        player->PlayerTalkClass->GetGossipMenu().ClearMenu();
         player->m_Events.AddEventAtOffset([player]()
         {
-            player->GetSession()->SendShowBank(player->GetGUID(), PlayerInteractionType::Banker);
+            player->GetSession()->SendShowBank(player->GetGUID(), PlayerInteractionType::CharacterBanker);
         }, 100ms);
     }
 
     void ShowPortableMailbox(Player* player)
     {
-        CloseGossipMenuFor(player);
+        player->PlayerTalkClass->GetGossipMenu().ClearMenu();
         player->m_Events.AddEventAtOffset([player]()
         {
             player->GetSession()->SendShowMailBox(player->GetGUID());
