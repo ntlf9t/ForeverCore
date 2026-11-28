@@ -56,7 +56,6 @@ void WorldSession::HandleBankerActivateOpcode(WorldPackets::Bank::BankerActivate
 
     InteractionData& interaction = GetPlayer()->PlayerTalkClass->GetInteractionData();
     bool isPortableBank = bankerActivate.Banker == GetPlayer()->GetGUID()
-        && bankerActivate.InteractionType == PlayerInteractionType::CharacterBanker
         && interaction.IsInteractingWith(bankerActivate.Banker, PlayerInteractionType::CharacterBanker);
     if (isPortableBank)
     {
