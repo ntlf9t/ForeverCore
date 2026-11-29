@@ -142,3 +142,16 @@ TEST_CASE("MarketPrices.Only lists only items with a market price, and nothing c
     AuctionBotVanilla::SetMarketPrices({});                  // no prices loaded: the filter would leave nothing, so it is off
     REQUIRE(AuctionBotVanilla::IsAllowed(&other.proto));
 }
+
+TEST_CASE("A material a vendor sells without limit is stocked when players sell it for less", "[AuctionBotMarketPrice]")
+{
+    MarketPricesOff off;
+    // client 70959: the supply crates sell Strange Dust and Coarse Thread without limit (BuyPrice 800 and 10)
+    TestItem dust(10940, ITEM_CLASS_TRADE_GOODS, 1, 800);
+    TestItem coarseThread(2320, ITEM_CLASS_TRADE_GOODS, 2, 10);
+    REQUIRE_FALSE(AuctionBotVanilla::IsProfessionMaterial(&dust.proto, true));           // no market price: the vendor rule
+
+    AuctionBotVanilla::SetMarketPrices({ { 10940, 121 }, { 2320, 12 } });
+    REQUIRE(AuctionBotVanilla::IsProfessionMaterial(&dust.proto, true));                 // 1s 21c on the market, 8s at the crate
+    REQUIRE_FALSE(AuctionBotVanilla::IsProfessionMaterial(&coarseThread.proto, true));   // market above the vendor: buy it there
+}
