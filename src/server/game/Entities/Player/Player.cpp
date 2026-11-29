@@ -27423,11 +27423,6 @@ void Player::LearnDefaultSkills()
     {
         SkillRaceClassInfoEntry const* rcInfo = *itr;
 
-        if (GetClass() == CLASS_PALADIN
-            && (GetRace() == RACE_SKYBORNE_ALLIANCE || GetRace() == RACE_SKYBORNE_HORDE)
-            && (rcInfo->SkillID == SKILL_MACES || rcInfo->SkillID == SKILL_TWO_HANDED_MACES))
-            continue;
-
         if (HasSkill(rcInfo->SkillID))
             continue;
 
