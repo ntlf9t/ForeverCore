@@ -2097,22 +2097,6 @@ class classic_spell_item_natures_bounty : public classic_spell_item_set_proc_man
     }
 };
 
-// 16601 - Fist of Shahram: Shahram is an ownerless-looking summon, but the live spell targets the wielder's unit.
-class classic_spell_fist_of_shahram : public SpellScript
-{
-    void RetargetToSummoner(WorldObject*& target)
-    {
-        if (TempSummon* summon = GetCaster()->ToTempSummon())
-            if (Unit* summoner = summon->GetSummonerUnit())
-                target = summoner;
-    }
-
-    void Register() override
-    {
-        OnObjectTargetSelect += SpellObjectTargetSelectFn(classic_spell_fist_of_shahram::RetargetToSummoner, EFFECT_0, TARGET_UNIT_MASTER);
-    }
-};
-
 // 24574 - Brittle Armor (Zandalarian Hero Badge 19948 on use): "Increases your armor by 2000 and defense skill by 30 for 20 sec. Every time
 // you take melee or ranged damage, this bonus is reduced by 200 armor and 3 defense." The on-use row puts on the hit listener (24590, whose
 // script spell_item_brittle_armor takes a stack off) and triggers 29284, which the client does not have, so the 10-stack buff 24575 never
@@ -3649,7 +3633,6 @@ void AddSC_classic_spell_scripts()
 {
     RegisterSpellScript(classic_spell_sha_windfury_weapon);
     RegisterSpellScript(classic_spell_proc_chance_from_effect);
-    RegisterSpellScript(classic_spell_fist_of_shahram);
     RegisterSpellScript(classic_spell_item_proc_damage_component);
     RegisterSpellScript(classic_spell_item_scented_runewood_brooch);
     RegisterSpellScript(classic_spell_item_versus_bonus);
