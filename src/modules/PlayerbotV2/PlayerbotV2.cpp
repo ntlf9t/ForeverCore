@@ -932,10 +932,23 @@ void Module::Init()
         return;
     }
 
+    constexpr uint32 kRequiredPlaceNotesMigration = 9004;
+    constexpr uint32 kRequiredPlaceTacticsMigration = 9005;
+    std::unordered_set<uint32> const appliedShared = migrations.applied_versions(MigrationTarget::Shared);
+    if (!appliedShared.contains(kRequiredPlaceNotesMigration) || !appliedShared.contains(kRequiredPlaceTacticsMigration))
+    {
+        uint32 const missing = !appliedShared.contains(kRequiredPlaceNotesMigration)
+            ? kRequiredPlaceNotesMigration
+            : kRequiredPlaceTacticsMigration;
+        TC_LOG_ERROR("server.loading", "[PlayerbotV2] Shared bot migration {} is not applied: sql/playerbot_v2/ under SourceDirectory "
+            "is older than this worldserver. Copy the new sql/playerbot_v2/ folder and restart; module disabled.", missing);
+        return;
+    }
+
     // The bots' speech lines (shared DB, migration 0019). Loaded before any bot can tick; read-only
     // afterwards, so bot workers and the world thread read it without a lock.
     BotTextMgr::instance().Load();
-    // Per-dungeon / raid notes for the bots' chat model (shared DB, migration 0065). World thread only.
+    // Per-dungeon / raid notes for the bots' chat model (shared DB, migration 9004). World thread only.
     BotPlaceNotes::Load();
     // Which language each player reads the bots' replies in (Api/BotLanguage.h).
     BotLanguage::Load();

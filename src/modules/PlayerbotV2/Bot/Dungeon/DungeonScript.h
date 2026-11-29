@@ -445,7 +445,7 @@ public:
     // Returns the number of links loaded.
     size_t LoadNavLinks();
 
-    // Load the hand-written per-dungeon tactics ({SharedDb()}.playerbot_v2_place_tactic, migration 0066): kill first, interrupt,
+    // Load the hand-written per-dungeon tactics ({SharedDb()}.playerbot_v2_place_tactic, migration 9005): kill first, interrupt,
     // crowd control, step out of, ignore, pull one at a time, and the pull-back spots. GetAdvice merges a map's rows into every
     // advice for it; its kill-first rows go to the front of the kill order, ahead of the scripts'. Same hot-reload pattern as the
     // routes; called at init and from `.playerbot reloadroutes` / `.playerbot reload`. Returns the number of rows loaded.

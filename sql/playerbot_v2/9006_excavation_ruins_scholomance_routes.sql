@@ -1,4 +1,4 @@
--- Migration: 0067_excavation_ruins_scholomance_routes
+-- Migration: 9006_excavation_ruins_scholomance_routes
 -- Date:    2026-11-29
 -- Purpose: Dungeon routes (playerbot_dungeon_routes) for the three dungeons that had none, so their tanks walk a path instead of only
 --          the boss spots, and pull-back spots can be picked on them:
@@ -15,6 +15,7 @@
 --          18 y, chained boss to boss from the scripts' progression waypoints. Every crumb-to-crumb leg was rechecked as a clean
 --          STATUS OK path of at most 10 polygons. Doors that stay shut until something opens them were not checked (the navmesh
 --          walks through every door): the scripts list none for these maps.
+--          Numbered 9006 because regular migration 0067 is already used by another shared migration.
 -- Reverts: yes (DELETE the three maps' rows: they had none before).
 
 -- @target: shared

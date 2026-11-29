@@ -1,4 +1,4 @@
--- Migration: 0066_place_tactics
+-- Migration: 9005_place_tactics
 -- Date:    2026-11-29
 -- Purpose: Hand-written per-dungeon tactics for the bots, kept in the shared DB so they can be added or changed without a
 --          rebuild (`.playerbot reloadroutes` or `.playerbot reload` reads them). DungeonScriptMgr::LoadPlaceTactics merges a
@@ -48,6 +48,7 @@
 --          pirates' Defias Companion: a kill_first row leads the kill order for the whole dungeon), and totems and land mines, which no
 --          kill order reaches (they never have a victim). Interrupts are left to the generated tactics (Bot/Dungeon/Tactics), which already kick the
 --          healing and sleep casts the guides name.
+--          Numbered 9005 because regular migration 0066 is already used by another shared migration.
 -- Reverts: yes (DROP TABLE {SHARED}.playerbot_v2_place_tactic).
 
 -- @target: shared

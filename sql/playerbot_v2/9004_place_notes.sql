@@ -1,4 +1,4 @@
--- Migration: 0065_place_notes
+-- Migration: 9004_place_notes
 -- Date:    2026-11-29
 -- Purpose: Per-dungeon / raid / battleground / arena notes for the bots' chat (Bot/BotPlaceNotes.h). A bot inside one of these maps gets its note in
 --          the chat-model instructions (Playerbot.ChatModel) and in the bot bridge's "prompt", so it can say which boss is next,
@@ -15,7 +15,8 @@
 --          the dungeon route migrations 0043-0053. Level ranges are approximate. Edit rows freely: `.playerbot reload` reads
 --          them without a restart, and INSERT IGNORE keeps an edited row if this file is ever run again.
 --          No note contains a ';' (the migration runner splits statements on it).
---          Numbered 0065 because the upstream forever-bots branch already uses 0063-0064.
+--          Numbered 9004 because regular migration 0065 is already used by another shared migration. The dedicated version ensures
+--          existing databases cannot skip this table because 0065 is already present in their schema ledger.
 -- Reverts: yes (DROP TABLE {SHARED}.playerbot_v2_place_note).
 
 -- @target: shared

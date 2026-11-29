@@ -1,6 +1,6 @@
 // BotPlaceNotes - extra chat-model instructions for one dungeon or raid.
 //
-// Data: {Playerbot.SharedDatabase}.playerbot_v2_place_note (migration 0065): one row per map id, a few sentences of what a
+// Data: {Playerbot.SharedDatabase}.playerbot_v2_place_note (migration 9004): one row per map id, a few sentences of what a
 // player who has run that place knows (its bosses in order, the doors and keys, the fights that wipe groups). A bot inside that
 // map gets the note in its chat-model instructions (Playerbot.ChatModel) and in the bot bridge's `prompt` (Playerbot.Bridge),
 // so it can answer "what's next?", "where is VanCleef?" or "how do we do Garr?" instead of the generic "don't invent places".
