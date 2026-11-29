@@ -104,6 +104,7 @@
 #include "CellImpl.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
+#include "BotPings.h"
 #include <algorithm>
 #include <atomic>
 #include <mutex>
@@ -8405,6 +8406,10 @@ std::shared_ptr<BotSnapshot const> BotSnapshotBuilder::Build(Player* p, BotAI* b
                                                             tmpl->trap.spell, go->GetOwnerGUID(),
                                                             GroundHazardSource::GoTrap } });
                 }
+                // A group member's Warning ping on the ground: a short "keep off this spot" (Bot/BotPings.h).
+                if (Group const* pg = p->GetGroup())
+                    BotPings::WarningZonesNear(pg->GetGUID().GetCounter(), p->GetMapId(), p->GetInstanceId(), p->GetPositionX(),
+                                               p->GetPositionY(), p->GetPositionZ(), kGroundHazRange, gh_by_dist);
                 std::sort(gh_by_dist.begin(), gh_by_dist.end(),
                           [](auto const& a, auto const& b) { return a.first < b.first; });
                 if (gh_by_dist.size() > kMaxGroundHazards) gh_by_dist.resize(kMaxGroundHazards);
