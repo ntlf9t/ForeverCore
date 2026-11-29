@@ -83,7 +83,7 @@ namespace Trainer
         else
             reason = "other";
 
-        TC_LOG_INFO("server.trainer", "Pet trainer refused spell {} (pet spell {}) for {} ({}): {}", trainerSpell->SpellId, petSpell,
+        TC_LOG_DEBUG("server.trainer", "Pet trainer refused spell {} (pet spell {}) for {} ({}): {}", trainerSpell->SpellId, petSpell,
             player->GetName(), player->GetGUID().ToString(), reason);
         if (!text.empty())
             ChatHandler(player->GetSession()).SendSysMessage(text);

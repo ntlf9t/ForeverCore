@@ -156,7 +156,9 @@ bool AreaTrigger::Create(AreaTriggerCreatePropertiesId areaTriggerCreateProperti
     _areaTriggerCreateProperties = sAreaTriggerDataStore->GetAreaTriggerCreateProperties(areaTriggerCreatePropertiesId);
     if (!_areaTriggerCreateProperties)
     {
-        TC_LOG_ERROR("entities.areatrigger", "AreaTrigger (AreaTriggerCreatePropertiesId: (Id: {}, IsCustom: {})) not created. Invalid areatrigger create properties id", areaTriggerCreatePropertiesId.Id, uint32(areaTriggerCreatePropertiesId.IsCustom));
+        TC_LOG_ERROR("entities.areatrigger",
+            "AreaTrigger (AreaTriggerCreatePropertiesId: (Id: {}, IsCustom: {}), Spell: {}) not created. Invalid areatrigger create properties id",
+            areaTriggerCreatePropertiesId.Id, uint32(areaTriggerCreatePropertiesId.IsCustom), spellInfo ? spellInfo->Id : 0);
         return false;
     }
 
