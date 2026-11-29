@@ -2097,6 +2097,7 @@ class TC_GAME_API Player final : public Unit, public GridObject<Player>
         void InitTalentForLevel();
         void SendTalentsInfoData();
         UF::TraitConfig const* GetClassicSpecGroupConfig(bool secondary) const;   // Classic 1.60 dual spec
+        int32 GetClassicTalentRank(uint32 spellId) const;
         bool ActivateClassicSpecGroup(bool secondary);
         bool PurchaseClassicDualSpec();
         bool UntrainClassicPet(int64 cost);

@@ -478,24 +478,6 @@ class classic_spell_rog_boot_knife : public AuraScript
     }
 };
 
-// Rank of a talent: Forever's talents are trait nodes with one spell, the ranks are held on the node entry of the active spec's trait config.
-// Returns 0 when the player does not have the talent. (Same as classic_talents_mage_shaman.cpp.)
-static int32 GetClassicTalentRank(Player const* player, uint32 spellId)
-{
-    UF::TraitConfig const* config = player->GetClassicSpecGroupConfig(player->GetActiveTalentGroup() == 1);
-    if (!config)
-        return 0;
-
-    for (UF::TraitEntry const& entry : config->Entries)
-    {
-        TraitNodeEntryEntry const* nodeEntry = sTraitNodeEntryStore.LookupEntry(entry.TraitNodeEntryID);
-        TraitDefinitionEntry const* definition = nodeEntry ? sTraitDefinitionStore.LookupEntry(nodeEntry->TraitDefinitionID) : nullptr;
-        if (definition && uint32(definition->SpellID) == spellId)
-            return entry.Rank + entry.GrantedRanks + entry.BonusRanks;
-    }
-    return 0;
-}
-
 // 2070, 6770, 11297 - Sap, with the Subtlety talent Quick Getaway 1310728 (build 70755 notes): "Increases the maximum number of targets
 // you may have Sapped by 1/1 and increases your movement speed by 15/30% for 3 seconds after sapping a target." The target limit is in
 // Unit::_ApplyAura (single target auras). Here: a landed Sap gives the rogue 1329282 for 3 s, its speed effect at 15% per rank.
@@ -512,10 +494,10 @@ class classic_spell_rog_sap_quick_getaway : public SpellScript
     void HandleAfterHit()
     {
         Player* rogue = GetCaster()->ToPlayer();
-        if (!rogue || !GetHitAura() || !rogue->HasAura(SPELL_ROGUE_QUICK_GETAWAY))
+        int32 const rank = rogue ? rogue->GetClassicTalentRank(SPELL_ROGUE_QUICK_GETAWAY) : 0;
+        if (!rogue || !GetHitAura() || rank <= 0)
             return;
 
-        int32 const rank = std::clamp(GetClassicTalentRank(rogue, SPELL_ROGUE_QUICK_GETAWAY), 1, 2);
         CastSpellExtraArgs args(TRIGGERED_FULL_MASK);
         args.AddSpellMod(SPELLVALUE_DURATION, 3000);
         SpellInfo const* buff = sSpellMgr->AssertSpellInfo(SPELL_ROGUE_QUICK_GETAWAY_BUFF, DIFFICULTY_NONE);
@@ -524,7 +506,7 @@ class classic_spell_rog_sap_quick_getaway : public SpellScript
             if (effect.IsAura(SPELL_AURA_MOD_INCREASE_SPEED) || effect.IsAura(SPELL_AURA_MOD_SPEED_ALWAYS)
                 || effect.IsAura(SPELL_AURA_MOD_SPEED_NOT_STACK))
             {
-                args.AddSpellMod(SpellValueModFloat(SPELLVALUE_BASE_POINT0 + AsUnderlyingType(effect.EffectIndex)), 15 * rank);
+                args.AddSpellMod(SpellValueModFloat(SPELLVALUE_BASE_POINT0 + AsUnderlyingType(effect.EffectIndex)), 15 * std::clamp(rank, 1, 2));
                 break;
             }
         }

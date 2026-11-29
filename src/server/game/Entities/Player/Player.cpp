@@ -30650,6 +30650,22 @@ UF::TraitConfig const* Player::GetClassicSpecGroupConfig(bool secondary) const
     }).second;
 }
 
+int32 Player::GetClassicTalentRank(uint32 spellId) const
+{
+    UF::TraitConfig const* config = GetClassicSpecGroupConfig(GetActiveTalentGroup() == 1);
+    if (!config)
+        return 0;
+
+    for (UF::TraitEntry const& entry : config->Entries)
+    {
+        TraitNodeEntryEntry const* nodeEntry = sTraitNodeEntryStore.LookupEntry(entry.TraitNodeEntryID);
+        TraitDefinitionEntry const* definition = nodeEntry ? sTraitDefinitionStore.LookupEntry(nodeEntry->TraitDefinitionID) : nullptr;
+        if (definition && uint32(definition->SpellID) == spellId)
+            return entry.Rank + entry.GrantedRanks + entry.BonusRanks;
+    }
+    return 0;
+}
+
 // Classic 1.60 dual spec: bought from class trainers (gossip options 95000000 + menu, sql/custom/world 2026_09_28_20)
 bool Player::IsClassicDualSpecGossipOption(int32 gossipOptionId)
 {

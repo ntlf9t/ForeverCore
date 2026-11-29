@@ -1574,6 +1574,16 @@ class spell_rog_classic_garrote_positional : public SpellScript
     {
         Unit* caster = GetCaster();
         Unit* target = GetExplTargetUnit();
+        bool stealthed = false;
+        for (uint32 stealth : { 1784u, 1785u, 1786u, 1787u })
+            if (caster->HasAura(stealth))
+            {
+                stealthed = true;
+                break;
+            }
+        if (!stealthed)
+            return SPELL_FAILED_ONLY_STEALTHED;
+
         if (!target || target == caster || caster->HasAura(SPELL_ROGUE_CLASSIC_DIRTY_DEEDS))
             return SPELL_CAST_OK;
 

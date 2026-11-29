@@ -1422,9 +1422,17 @@ class classic_spell_rog_ghostly_strike : public SpellScript
             pctMod *= dagger / normal;
     }
 
+    void HandleAfterCast()
+    {
+        Unit* rogue = GetCaster();
+        for (uint32 stealth : { 1784u, 1785u, 1786u, 1787u })
+            rogue->RemoveAurasDueToSpell(stealth);
+    }
+
     void Register() override
     {
         CalcDamage += SpellCalcDamageFn(classic_spell_rog_ghostly_strike::CalculateDamage);
+        AfterCast += SpellCastFn(classic_spell_rog_ghostly_strike::HandleAfterCast);
     }
 };
 
