@@ -1,10 +1,14 @@
--- Rogue Dead Drop chain (2026_11_21_86): ground heights measured on dev (.playerbot groundz, 11-21), and a new spot for the
+-- Rogue Dead Drop chain (2026_11_21_86): ground heights from the client map data, and a new spot for the
 -- Padlocked Reliquary: 252 -301 had no floor at all. It now stands between the two book podiums of the monks' room in the
 -- Library (Beginnings of the Undead Threat 238.55 -307.69, its neighbour 238.81 -305.72): "the small room on the left with
 -- three monks and a chest, between two podiums". Still an estimate; the floor height is the monks' (20.16).
 UPDATE `creature` SET `position_z` = 76.05 WHERE `guid` = 21176500 AND `id` = 211765;
 UPDATE `creature` SET `position_z` = 95.87 WHERE `guid` = 21176400 AND `id` = 211764;
-UPDATE `gameobject` SET `position_z` = 78.73 WHERE `guid` = 47501150 AND `id` = 410528;
+-- The client 1.60.1.71139 Shadowfang Keep navmesh snaps the stables floor near
+-- this chest to -236.387 2233.004 79.828. Keep it on that walkable surface;
+-- -238.0 2232.5 78.73 placed it under the floor and inside the neighbouring geometry.
+UPDATE `gameobject` SET `position_x` = -236.4, `position_y` = 2233.0, `position_z` = 79.83
+WHERE `guid` = 47501150 AND `id` = 410528;
 UPDATE `gameobject` SET `position_z` = 137.84 WHERE `guid` = 47501151 AND `id` = 412147;
 UPDATE `gameobject` SET `position_z` = 18.53 WHERE `guid` = 47501152 AND `id` = 412759;
 UPDATE `gameobject` SET `position_x` = 238.7, `position_y` = -306.7, `position_z` = 21.43, `orientation` = 0,

@@ -155,8 +155,8 @@ INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry
 (4, 412759, 210967, 0, 0, 9, 0, 78676, 0, 0, 0, 'Confidential Message: The Eye of Bhossca in the log'),
 (4, 412198, 210968, 0, 0, 9, 0, 78676, 0, 0, 0, 'Reliquary Key: The Eye of Bhossca in the log');
 
--- Spawns (the Stone Coffer is summoned by the benches). ESTIMATED spots, heights from the rooms' spawns:
---   Ornamented Chest: SFK stables, "the far back right corner behind the hay" (the Fel Steeds stand at -234.1 2236.3 79.9).
+-- Spawns (the Stone Coffer is summoned by the benches). Heights from the rooms' spawns:
+--   Ornamented Chest: SFK stables, validated against the 1.60.1.71139 client navmesh at -236.4 2233.0 79.83.
 --   Supply Locker: Tirisfal 81.1,32.1 (Wowhead), "an empty stable left of the monastery entrance"; height of the Scarlet patrol there.
 --   Personal Letterbox: Library, "past the Gallery of Treasures, in the hallway, built into the wall to your left as you enter".
 --   Padlocked Reliquary: Library, "the small room on the left with three monks, between two podiums" (monks at 243/263/265 -304..-312).
@@ -164,7 +164,7 @@ DELETE FROM `gameobject` WHERE `guid` BETWEEN 47501150 AND 47501153;
 INSERT INTO `gameobject` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnDifficulties`, `phaseUseFlags`, `PhaseId`, `PhaseGroup`, `terrainSwapMap`,
 `position_x`, `position_y`, `position_z`, `orientation`, `rotation0`, `rotation1`, `rotation2`, `rotation3`, `spawntimesecs`, `animprogress`, `state`,
 `ScriptName`, `StringId`, `VerifiedBuild`) VALUES
-(47501150, 410528, 33, 209, 0, '1', 0, 0, 0, -1, -238.0, 2232.5, 79.9, 0.30, 0, 0, 0.149438, 0.988771, 7200, 255, 1, '', NULL, 0),
+(47501150, 410528, 33, 209, 0, '1', 0, 0, 0, -1, -236.4, 2233.0, 79.83, 0.30, 0, 0, 0.149438, 0.988771, 7200, 255, 1, '', NULL, 0),
 (47501151, 412147, 0, 85, 0, '0', 0, 0, 0, -1, 2870.5, -631.4, 137.9, 1.57, 0, 0, 0.706825, 0.707388, 30, 255, 1, '', NULL, 0),
 (47501152, 412759, 189, 796, 0, '1', 0, 0, 0, -1, 220.0, -339.0, 18.6, 1.57, 0, 0, 0.706825, 0.707388, 7200, 255, 1, '', NULL, 0),
 (47501153, 412261, 189, 796, 0, '1', 0, 0, 0, -1, 252.0, -301.0, 20.2, 4.71, 0, 0, -0.708340, 0.705871, 7200, 255, 1, '', NULL, 0);
