@@ -3569,8 +3569,85 @@ class classic_spell_item_forge_delivery_receipt : public SpellScript
     ObjectGuid _crate;
 };
 
+static Item* ClassicImbuedWeapon(AuraEffect const* aurEff, ProcEventInfo& eventInfo)
+{
+    Player* player = aurEff->GetBase()->GetUnitOwner()->ToPlayer();
+    DamageInfo* damage = eventInfo.GetDamageInfo();
+    if (!player || !damage || !eventInfo.GetActionTarget())
+        return nullptr;
+    WeaponAttackType const attack = damage->GetAttackType();
+    if (attack != BASE_ATTACK && attack != OFF_ATTACK)
+        return nullptr;
+    Item* weapon = player->GetWeaponForAttack(attack, true);
+    if (!weapon || weapon->GetGUID() != aurEff->GetBase()->GetCastItemGUID())
+        return nullptr;
+    return weapon;
+}
+
+class classic_spell_sha_windfury_weapon : public AuraScript
+{
+    static uint32 GetRankSpell(uint32 enchantId)
+    {
+        switch (enchantId)
+        {
+            case 283:  return 8233;
+            case 284:  return 8236;
+            case 525:  return 10484;
+            case 1669:
+            case 7569: return 16361;
+            case 8293: return 8233;
+            default:   return 0;
+        }
+    }
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ 8233, 8236, 10484, 16361 });
+    }
+
+    bool CheckProc(AuraEffect const* aurEff, ProcEventInfo& eventInfo)
+    {
+        Item* weapon = ClassicImbuedWeapon(aurEff, eventInfo);
+        if (!weapon)
+            return false;
+        uint32 const rank = GetRankSpell(weapon->GetEnchantmentId(TEMP_ENCHANTMENT_SLOT));
+        return rank && GetTarget()->GetLastExtraAttackSpell() != rank;
+    }
+
+    void HandleProc(AuraEffect const* aurEff, ProcEventInfo& eventInfo)
+    {
+        PreventDefaultAction();
+        if (Item* weapon = ClassicImbuedWeapon(aurEff, eventInfo))
+            if (uint32 rank = GetRankSpell(weapon->GetEnchantmentId(TEMP_ENCHANTMENT_SLOT)))
+                GetTarget()->CastSpell(GetTarget(), rank, CastSpellExtraArgs(aurEff).SetCastItem(weapon));
+    }
+
+    void Register() override
+    {
+        DoCheckEffectProc += AuraCheckEffectProcFn(classic_spell_sha_windfury_weapon::CheckProc, EFFECT_0, SPELL_AURA_DUMMY);
+        OnEffectProc += AuraEffectProcFn(classic_spell_sha_windfury_weapon::HandleProc, EFFECT_0, SPELL_AURA_DUMMY);
+    }
+};
+
+class classic_spell_item_siphon_the_grave : public AuraScript
+{
+    bool CheckProc(AuraEffect const* aurEff, ProcEventInfo& /*eventInfo*/)
+    {
+        Unit const* wearer = GetTarget();
+        if (wearer->GetMaxPower(POWER_MANA) <= 0)
+            return false;
+        return wearer->GetPowerPct(POWER_MANA) < float(aurEff->GetAmount());
+    }
+
+    void Register() override
+    {
+        DoCheckEffectProc += AuraCheckEffectProcFn(classic_spell_item_siphon_the_grave::CheckProc, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL);
+    }
+};
+
 void AddSC_classic_spell_scripts()
 {
+    RegisterSpellScript(classic_spell_sha_windfury_weapon);
     RegisterSpellScript(classic_spell_proc_chance_from_effect);
     RegisterSpellScript(classic_spell_fist_of_shahram);
     RegisterSpellScript(classic_spell_item_proc_damage_component);
@@ -3655,4 +3732,5 @@ void AddSC_classic_spell_scripts()
     RegisterSpellScript(classic_spell_item_everlook_delivery_bot);
     RegisterSpellScript(classic_spell_item_claymore_of_two_moons);
     RegisterSpellScript(classic_spell_item_forge_delivery_receipt);
+    RegisterSpellScript(classic_spell_item_siphon_the_grave);
 }

@@ -1449,7 +1449,7 @@ std::string PickBanter(Banter kind, uint8 cls, Role role, BotPersonality const& 
     bool const rude   = pers.politeness == Politeness::Rude;
     bool const rp     = pers.verbosity == Verbosity::Roleplay;
 
-    // The text table's banter_<kind> key first (migration 9003), its role / class / personality
+    // The text table's banter_<kind> key first (migration 0067), its role / class / personality
     // variants merged in with the same conditionals as the builtin pools below; those pools stand
     // for a server whose table has no banter rows.
     char const* base = nullptr;

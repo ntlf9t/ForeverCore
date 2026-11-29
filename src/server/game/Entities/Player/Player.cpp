@@ -10856,6 +10856,16 @@ bool Player::IsEquipmentPos(uint8 bag, uint8 slot)
     return false;
 }
 
+bool Player::IsKeyRingPos(uint8 bag, uint8 slot)
+{
+    return bag == INVENTORY_SLOT_BAG_0 && slot >= KEYRING_SLOT_START && slot < KEYRING_SLOT_END;
+}
+
+bool Player::CanGoInKeyRing(ItemTemplate const* proto)
+{
+    return proto && (proto->GetBagFamily() & BAG_FAMILY_MASK_KEYS) != 0;
+}
+
 bool Player::IsBankPos(uint8 bag, uint8 slot)
 {
     if (bag == INVENTORY_SLOT_BAG_0 && (slot >= BANK_SLOT_BAG_START && slot < BANK_SLOT_BAG_END))

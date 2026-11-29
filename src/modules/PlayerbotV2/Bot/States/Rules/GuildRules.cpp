@@ -1,4 +1,4 @@
-// GuildRules - Refactor #3 pass 9. Migrates the GUILD_PLAN.md A-E rule
+﻿// GuildRules - Refactor #3 pass 9. Migrates the GUILD_PLAN.md A-E rule
 // family out of the State_Idle linear cascade. Covers:
 //   - idle:guild_charter_drive (founder FSM, phases 0..5/0xFF)
 //   - idle:guild_charter_sign  (signer branch — folded under one outer
@@ -52,7 +52,7 @@ inline ::Playerbot::V2::BotGuildMgr::Faction FactionOf(BotSnapshotView const& s)
 }
 
 // ---------- Shared "guildless + quiet" outer gate ----------
-bool GuildlessQuietGate(BotSnapshotView const& s, BotAI&, GroupSnapshotView const&, uint32)
+bool GuildlessQuietGate(BotSnapshotView const& s, BotAI&, GroupSnapshotView const& g, uint32)
 {
     if (s.raw().guild.id != 0) return false;
     if (s.in_combat() || s.is_casting()) return false;
@@ -70,7 +70,7 @@ bool CharterDriveGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView con
     return Services::Guilds().ActiveFounderLow(kFaction) == me_low;
 }
 
-bool CharterDriveFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
+bool CharterDriveFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const& g, BotIntentEmitter& emit, uint32)
 {
     const auto kFaction = FactionOf(s);
     const uint32 now_ms = GameTime::GetGameTimeMS();
@@ -307,7 +307,7 @@ bool CharterSignGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView cons
     return founder_low != 0 && founder_low != me_low;
 }
 
-bool CharterSignFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
+bool CharterSignFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const& g, BotIntentEmitter& emit, uint32)
 {
     const auto kFaction = FactionOf(s);
     const uint64 founder_low = Services::Guilds().ActiveFounderLow(kFaction);
@@ -336,7 +336,7 @@ bool CharterSignFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView cons
 }
 
 // ---------- idle:guild_recruit_nearby ----------
-bool RecruitNearbyGate(BotSnapshotView const& s, BotAI&, GroupSnapshotView const&, uint32)
+bool RecruitNearbyGate(BotSnapshotView const& s, BotAI&, GroupSnapshotView const& g, uint32)
 {
     if (s.raw().guild.id == 0) return false;
     // #4C: snapshot-resolved flag (builder ran IsBotManaged world-thread)
@@ -364,7 +364,7 @@ inline bool RecruitArchetypeBiasPasses(BotSnapshotView const& s, BotAI& ai)
     return ai.rng().int_range(0, 3) == 0;
 }
 
-bool RecruitNearbyFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
+bool RecruitNearbyFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const& g, BotIntentEmitter& emit, uint32)
 {
     const uint32 rec_now_ms = GameTime::GetGameTimeMS();
     const uint64 rec_self_key = uint64(0xDEAD'BEEF'0000'0000ULL)
@@ -413,7 +413,7 @@ bool RecruitNearbyFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView co
 }
 
 // ---------- Shared guild-chat outer gate ----------
-bool GuildChatQuietGate(BotSnapshotView const& s, BotAI&, GroupSnapshotView const&, uint32)
+bool GuildChatQuietGate(BotSnapshotView const& s, BotAI&, GroupSnapshotView const& g, uint32)
 {
     if (s.guild_id() == 0) return false;
     // #4C: snapshot-resolved flag replaces the per-tick worker-thread lookup.
@@ -424,7 +424,7 @@ bool GuildChatQuietGate(BotSnapshotView const& s, BotAI&, GroupSnapshotView cons
     return true;
 }
 
-// Migration 9003 moved the chat pools below into the shared text table (guild_* keys), so a realm
+// Migration 0067 moved the chat pools below into the shared text table (guild_* keys), so a realm
 // can rewrite guild speech without rebuilding. GuildLine returns a table line for `key` when the
 // table carries any; a `pool` line otherwise (placeholders filled the same way), so a server
 // without the rows talks exactly as before.
@@ -456,7 +456,7 @@ bool ChatDingGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const& 
     return s.level() > ai.guild_chat_last_ding_level();
 }
 
-bool ChatDingFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
+bool ChatDingFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const& g, BotIntentEmitter& emit, uint32)
 {
     if (ai.guild_chat_last_ding_level() == 0)
     {
@@ -467,7 +467,7 @@ bool ChatDingFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const&,
     static constexpr char const* kDingVariants[] = {
         "Ding %my_level!", "%my_level achieved", "hit %my_level :)", "Level %my_level!", "ding %my_level",
     };
-    emit.guild_chat(GuildLine("guild_ding", ai, kDingVariants, 5,
+    emit.guild_chat(GuildLine("guild_ding", ai, kDingVariants, std::size(kDingVariants),
                               { { "%my_level", std::to_string(s.level()) } }));
     // Party-chat ding is handled separately in BotAI::tick (the
     // pending_ding_level_ stagger path) — don't double-emit here.
@@ -484,13 +484,13 @@ bool ChatLoginGreetGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView c
            s.guild_online_member_count() >= 2;
 }
 
-bool ChatLoginGreetFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
+bool ChatLoginGreetFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const& g, BotIntentEmitter& emit, uint32)
 {
     static constexpr char const* kGreetVariants[] = {
         "hi all", "hey :)", "o/", "hello!", "evening", "yo",
         "hi guild", "hey hey", "o/ everyone", "back online",
     };
-    emit.guild_chat(GuildLine("guild_login_greet", ai, kGreetVariants, 10));
+    emit.guild_chat(GuildLine("guild_login_greet", ai, kGreetVariants, std::size(kGreetVariants)));
     ai.note_guild_chat_login_greet(GameTime::GetGameTimeMS());
     (void)s;
     ai.set_last_rule_fired("idle:guild_chat:login_greet");
@@ -509,7 +509,7 @@ bool ChatSmalltalkGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView co
     return ai.rng().int_range(0, 100) == 0;
 }
 
-bool ChatSmalltalkFire(BotSnapshotView const&, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
+bool ChatSmalltalkFire(BotSnapshotView const&, BotAI& ai, GroupSnapshotView const& g, BotIntentEmitter& emit, uint32)
 {
     static constexpr char const* kSmalltalkVariants[] = {
         "anyone need help with anything?", "what's good tonight folks",
@@ -528,7 +528,7 @@ bool ChatSmalltalkFire(BotSnapshotView const&, BotAI& ai, GroupSnapshotView cons
         "this rep grind...", "soloing dungeons for chests",
         "wow my repair bill", "good music tonight, share recs",
     };
-    emit.guild_chat(GuildLine("guild_smalltalk", ai, kSmalltalkVariants, 30));
+    emit.guild_chat(GuildLine("guild_smalltalk", ai, kSmalltalkVariants, std::size(kSmalltalkVariants)));
     ai.note_guild_chat_smalltalk(GameTime::GetGameTimeMS());
     ai.set_last_rule_fired("idle:guild_chat:smalltalk");
     return true;
@@ -555,13 +555,13 @@ bool ChatTavernHangoutGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotVie
     return cluster >= 2 && ai.rng().int_range(0, 50) == 0;
 }
 
-bool ChatTavernHangoutFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
+bool ChatTavernHangoutFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const& g, BotIntentEmitter& emit, uint32)
 {
     const auto kHFaction = FactionOf(s);
     char const* venue = (kHFaction == ::Playerbot::V2::BotGuildMgr::FACTION_ALLIANCE)
         ? "Pig & Whistle" : "Wyvern's Tail";
     static constexpr char const* kHangoutLine[] = { "anyone want to hit the tavern? %venue" };
-    emit.guild_chat(GuildLine("guild_tavern_hangout", ai, kHangoutLine, 1, { { "%venue", venue } }));
+    emit.guild_chat(GuildLine("guild_tavern_hangout", ai, kHangoutLine, std::size(kHangoutLine), { { "%venue", venue } }));
     ai.note_guild_chat_hangout(GameTime::GetGameTimeMS());
     ai.set_last_rule_fired("idle:guild_chat:tavern_hangout");
     return true;
@@ -585,7 +585,7 @@ bool ChatRivalBanterGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView 
     return false;
 }
 
-bool ChatRivalBanterFire(BotSnapshotView const&, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
+bool ChatRivalBanterFire(BotSnapshotView const&, BotAI& ai, GroupSnapshotView const& g, BotIntentEmitter& emit, uint32)
 {
     static constexpr char const* kRivalLines[] = {
         "rival guild spotted", "show them how it's done",
@@ -593,7 +593,7 @@ bool ChatRivalBanterFire(BotSnapshotView const&, BotAI& ai, GroupSnapshotView co
         "watch the rivals here", "let's outperform them",
         "rival in sight, on guard", "amateurs",
     };
-    emit.guild_chat(GuildLine("guild_rival", ai, kRivalLines, 8));
+    emit.guild_chat(GuildLine("guild_rival", ai, kRivalLines, std::size(kRivalLines)));
     ai.note_guild_chat_smalltalk(GameTime::GetGameTimeMS());
     ai.set_last_rule_fired("idle:guild_chat:rival_banter");
     return true;
@@ -626,7 +626,7 @@ bool ChatQuestBragGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView co
     return true;
 }
 
-bool ChatQuestBragFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
+bool ChatQuestBragFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const& g, BotIntentEmitter& emit, uint32)
 {
     ai.set_guild_chat_last_seen_quest_count(s.completed_quest_count());
     static constexpr char const* kBragVariants[] = {
@@ -636,7 +636,7 @@ bool ChatQuestBragFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView co
         "easy gold", "quest hub clear",
         "love a good quest chain", "rolling through quests",
     };
-    emit.guild_chat(GuildLine("guild_quest_brag", ai, kBragVariants, 10));
+    emit.guild_chat(GuildLine("guild_quest_brag", ai, kBragVariants, std::size(kBragVariants)));
     ai.note_guild_chat_brag(GameTime::GetGameTimeMS());
     ai.set_last_rule_fired("idle:guild_chat:quest_brag");
     return true;
@@ -664,10 +664,10 @@ bool ChatLfmPulseGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView con
     return over_threshold && cooldown_ok;
 }
 
-bool ChatLfmPulseFire(BotSnapshotView const&, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
+bool ChatLfmPulseFire(BotSnapshotView const&, BotAI& ai, GroupSnapshotView const& g, BotIntentEmitter& emit, uint32)
 {
     static constexpr char const* kLfmLine[] = { "LFM for a dungeon, anyone?" };
-    emit.guild_chat(GuildLine("guild_lfm", ai, kLfmLine, 1));
+    emit.guild_chat(GuildLine("guild_lfm", ai, kLfmLine, std::size(kLfmLine)));
     ai.note_guild_chat_lfm(GameTime::GetGameTimeMS());
     ai.set_last_rule_fired("idle:guild_chat:lfm_pulse");
     return true;
@@ -680,7 +680,7 @@ bool EventAnnounceGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView co
     return s.guild_has_pending_callout() && s.guild_rank_id() <= 1;
 }
 
-bool EventAnnounceFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
+bool EventAnnounceFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const& g, BotIntentEmitter& emit, uint32)
 {
     ::Playerbot::V2::GuildEventKind k = ::Playerbot::V2::GuildEventKind::None;
     uint16_t mins_until = 0;
@@ -800,12 +800,14 @@ bool EventStagingHoldFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView
 // ---------- idle:guild_event:tavern (dance / chat, in its place) ----------
 bool EventTavernGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const& g, uint32 now_ms)
 {
-    if (!GuildChatAudienceGate(s, ai, g, now_ms)) return false;
+    // The dance is seen by anyone in the tavern, so it keeps the plain QuietGate; only the /g line
+    // in EventTavernFire waits for a human guildmate.
+    if (!GuildChatQuietGate(s, ai, g, now_ms)) return false;
     EventPlace p;
     return GuildEventPlace(s, /*tavern*/ true, p) && p.dist <= kEventPlaceReach;
 }
 
-bool EventTavernFire(BotSnapshotView const&, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
+bool EventTavernFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
 {
     static constexpr uint32 kPartyEmotes[] = {
         10, 4, 3, 5, 71,
@@ -818,15 +820,15 @@ bool EventTavernFire(BotSnapshotView const&, BotAI& ai, GroupSnapshotView const&
         ai.set_last_rule_fired("idle:guild_event:tavern_dance");
         return true;
     }
-    if (ai.rng().int_range(0, 20) == 0)
+    if (s.guild_online_human_member_count() > 0 && ai.rng().int_range(0, 20) == 0)
     {
         static constexpr char const* kPartyChat[] = {
             "this is fun", "cheers everyone", "/dance",
             "best night of the week", "love these party nights",
-            "more bots should hit the tavern", "great turnout",
+            "more people should hit the tavern", "great turnout",
             "tavern night incoming", "rolling tipsy", "/toast",
         };
-        emit.guild_chat(GuildLine("guild_tavern_chat", ai, kPartyChat, 10));
+        emit.guild_chat(GuildLine("guild_tavern_chat", ai, kPartyChat, std::size(kPartyChat)));
         ai.set_last_rule_fired("idle:guild_event:tavern_chat");
         return true;
     }
@@ -867,15 +869,15 @@ bool EventStagingFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView con
         size_t pool_n = 1;
         if (active_kind == static_cast<uint8>(::Playerbot::V2::GuildEventKind::RaidNight))
         {
-            key = "guild_staging_raid"; pool = kRaidLines; pool_n = 5;
+            key = "guild_staging_raid"; pool = kRaidLines; pool_n = std::size(kRaidLines);
         }
         else if (active_kind == static_cast<uint8>(::Playerbot::V2::GuildEventKind::DungeonNight))
         {
-            key = "guild_staging_dungeon"; pool = kDungeonLines; pool_n = 5;
+            key = "guild_staging_dungeon"; pool = kDungeonLines; pool_n = std::size(kDungeonLines);
         }
         else if (active_kind == static_cast<uint8>(::Playerbot::V2::GuildEventKind::BgNight))
         {
-            key = "guild_staging_bg"; pool = kBgLines; pool_n = 5;
+            key = "guild_staging_bg"; pool = kBgLines; pool_n = std::size(kBgLines);
         }
         emit.guild_chat(GuildLine(key, ai, pool, pool_n));
         ai.set_last_rule_fired("idle:guild_event:staging_chat");
@@ -894,7 +896,7 @@ bool RecruitChannelGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView c
     return ai.rng().int_range(0, 20) == 0;
 }
 
-bool RecruitChannelFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
+bool RecruitChannelFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const& g, BotIntentEmitter& emit, uint32)
 {
     const uint32 chan_now_ms = GameTime::GetGameTimeMS();
     if (!Services::Guilds().TryClaimRecruitChannelPost(s.guild_id(), chan_now_ms))
@@ -905,7 +907,7 @@ bool RecruitChannelFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView c
 }
 
 // ---------- idle:guild_chat_babble ----------
-bool ChatBabbleGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const&, uint32)
+bool ChatBabbleGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const& g, uint32)
 {
     if (!s.in_guild()) return false;
     // SC-P3c: babble is the lowest-value self-initiated ambient guild
@@ -933,7 +935,7 @@ bool ChatBabbleGate(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const
            (now_ms - last_babble) >= kBabbleThrottleMs;
 }
 
-bool ChatBabbleFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const&, BotIntentEmitter& emit, uint32)
+bool ChatBabbleFire(BotSnapshotView const& s, BotAI& ai, GroupSnapshotView const& g, BotIntentEmitter& emit, uint32)
 {
     constexpr uint32 kBabbleThrottleMs = 30u * 60u * 1000u;
     const uint32 now_ms = s.published_at_ms();

@@ -1,3 +1,6 @@
+-- From Everlake (buildthehomelab/wow-trinitycore-everlake, GPL-3.0, its 2026_11_24_82), with thanks. Checked against live:
+-- all 41 item and suffix pairs seen on live loot in our 40 live captures fall in these pools (the vanilla groups held 12),
+-- including the rare suffixes that only one to six pools hold.
 -- WoW Forever random suffixes ("of the Eagle", "of Magic", "of Fire Protection", "of the Sorcerer", ...): each item now rolls from its
 -- own pool in the client's tables, as live does, instead of the vanilla random property groups (2026_10_08_00). The client
 -- 1.60.1.70959 links every random-suffix item to one bonus tree (ItemXBonusTree), whose nodes are the suffix bonus lists

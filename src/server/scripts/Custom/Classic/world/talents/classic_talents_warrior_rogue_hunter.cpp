@@ -97,6 +97,7 @@ enum ClassicWarriorRogueHunterTalents
     SPELL_HUNTER_EXPOSE_PREY_STATE              = 1310726,  // gives the defensive aura state (SpellInfo::_LoadAuraState): Mongoose Bite
     SPELL_HUNTER_IMPROVED_MEND_PET              = 19572,    // effect 0: cleanse chance per heal (dummy)
     SPELL_HUNTER_IMPROVED_MEND_PET_DISPEL       = 24406,    // dispel 1 Curse, Disease, Magic or Poison on the pet
+    SPELL_HUNTER_SUMMON_HAWK_ASSAULT            = 1293248,  // summons Hawk 264850 for 18 seconds
 };
 
 // The client data of the talent spells these scripts read, once per spell at script validation: name, then per effect the effect,
@@ -2067,6 +2068,61 @@ class classic_spell_hun_summon_hawk : public SpellScript
     }
 };
 
+class classic_spell_hun_summon_hawk_missile : public SpellScript
+{
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_HUNTER_SUMMON_HAWK_ASSAULT });
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        Unit* hunter = GetCaster();
+        Unit* target = GetHitUnit();
+        if (!hunter || !target || !target->IsAlive())
+            return;
+
+        hunter->CastSpell(target, SPELL_HUNTER_SUMMON_HAWK_ASSAULT,
+            CastSpellExtraArgs(TRIGGERED_FULL_MASK).SetTriggeringSpell(GetSpell()));
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(classic_spell_hun_summon_hawk_missile::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+class classic_spell_hun_summon_hawk_assault : public SpellScript
+{
+    void HandleAfterCast()
+    {
+        Unit* hunter = GetCaster();
+        Unit* target = GetExplTargetUnit();
+        if (!hunter || !target || !target->IsAlive())
+            return;
+
+        SpellEffectInfo const& summonEffect = GetSpellInfo()->GetEffect(EFFECT_0);
+        if (!summonEffect.IsEffect(SPELL_EFFECT_SUMMON) || summonEffect.MiscValue <= 0)
+            return;
+
+        std::list<Creature*> hawks;
+        hunter->GetCreatureListWithEntryInGrid(hawks, uint32(summonEffect.MiscValue), 60.0f);
+        for (Creature* hawk : hawks)
+        {
+            TempSummon* summon = hawk->ToTempSummon();
+            if (!summon || summon->GetSummonerGUID() != hunter->GetGUID() || hawk->IsInCombat() || !hawk->IsAIEnabled())
+                continue;
+
+            hawk->AI()->AttackStart(target);
+        }
+    }
+
+    void Register() override
+    {
+        AfterCast += SpellCastFn(classic_spell_hun_summon_hawk_assault::HandleAfterCast);
+    }
+};
+
 // 264850 - Hawk, the guardian of Summon Hawk. WoW Forever notes: "Summon Hawk will now stick your Hawk to the target that it was summoned
 // on" (70450, Oct 16); "Summoned Hawks now attack the target they're summoned on even if the player's pet is set to Passive" and
 // "Summoned Hawks will attack your current target if they are not actively attacking a target" (71139, Nov 25). The sniffed SmartAI
@@ -2512,6 +2568,8 @@ void AddSC_classic_talents_warrior_rogue_hunter()
     RegisterSpellScript(classic_spell_hun_readiness);
     RegisterSpellScript(classic_spell_hun_refocus);
     RegisterSpellScript(classic_spell_hun_summon_hawk);
+    RegisterSpellScript(classic_spell_hun_summon_hawk_missile);
+    RegisterSpellScript(classic_spell_hun_summon_hawk_assault);
     RegisterCreatureAI(classic_npc_hun_summoned_hawk);
     RegisterSpellScript(classic_spell_hun_dismiss_pet_hawks);
     new classic_unit_hun_rapid_killing();

@@ -1953,6 +1953,35 @@ class classic_spell_pri_inner_focus : public AuraScript
     }
 };
 
+class classic_spell_pal_holy_wrath_stun : public SpellScript
+{
+    static constexpr uint32 SPELL_PAL_HOLY_WRATH_STUN = 429147;
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_PAL_HOLY_WRATH_STUN });
+    }
+
+    void HandleAfterHit()
+    {
+        Unit* target = GetHitUnit();
+        if (!target || !target->IsAlive())
+            return;
+
+        uint32 const creatureType = target->GetCreatureType();
+        if (creatureType != CREATURE_TYPE_UNDEAD && creatureType != CREATURE_TYPE_DEMON)
+            return;
+
+        GetCaster()->CastSpell(target, SPELL_PAL_HOLY_WRATH_STUN,
+            CastSpellExtraArgs(TRIGGERED_FULL_MASK).SetTriggeringSpell(GetSpell()));
+    }
+
+    void Register() override
+    {
+        AfterHit += SpellHitFn(classic_spell_pal_holy_wrath_stun::HandleAfterHit);
+    }
+};
+
 // 9452 - Vindication (70532): "Gives your damaging melee attacks a chance to reduce the target's Attack Power by ${$m1/-3*$440667m1} for
 // $440667d." Both talent effects are dummies without a triggered spell, so nothing happened (123 + 123 "does not have triggered spell"
 // lines in the af54 log). Effect 0 is the rank (1 / 2 / 3); the debuff 440667 is the full reduction at rank 3 (its value grows with the
@@ -1978,6 +2007,7 @@ void AddSC_classic_talents_priest_paladin()
     RegisterSpellScript(classic_spell_pal_oath_of_light_heal);
     AddSC_classic_spells_priest();
     RegisterSpellScript(classic_spell_pri_inner_focus);
+    RegisterSpellScript(classic_spell_pal_holy_wrath_stun);
     RegisterSpellScript(classic_spell_pri_holy_binding);
     // Priest
     RegisterSpellScript(classic_spell_pri_inspiration);

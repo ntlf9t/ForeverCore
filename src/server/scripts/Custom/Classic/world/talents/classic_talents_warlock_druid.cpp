@@ -86,6 +86,7 @@ enum ClassicWarlockDruidTalentSpells
     SPELL_CWD_DEMONIC_BRAND_SHADOW          = 1293697,  // "Consuming a brand deals Shadow damage" (school damage, no value)
     SPELL_CWD_DEMONIC_BRAND_FIRE            = 1293698,  // "Consuming a brand deals Fire damage" (school damage, no value)
     SPELL_CWD_DEMONIC_BRAND_PHYSICAL        = 1293699,  // 1 Physical damage
+    SPELL_CWD_UNHOLY_POWER                  = 18769,    // pet melee damage percent from the Unholy Power talent
 
     // druid
     SPELL_CWD_THICK_HIDE                    = 16929,
@@ -1097,6 +1098,8 @@ class classic_talent_warl_demonic_brand_mark : public AuraScript
         int32 const levels = std::max<int32>(int32(warlock->GetLevel()) - int32(brandInfo->BaseLevel), 0);
         double damage = levels * 1.5 + frand(14.0f, 17.0f);
         damage += 0.078 * warlock->SpellBaseDamageBonusDone(imp ? SPELL_SCHOOL_MASK_FIRE : SPELL_SCHOOL_MASK_SHADOW);
+        if (AuraEffect const* unholyPower = warlock->GetAuraEffect(SPELL_CWD_UNHOLY_POWER, EFFECT_0))
+            damage *= 1.0 + unholyPower->GetAmount() / 100.0;
         if (damage < 1.0)
             return;
 

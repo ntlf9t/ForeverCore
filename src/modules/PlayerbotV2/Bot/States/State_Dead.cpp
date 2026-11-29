@@ -244,7 +244,7 @@ void DispatchDead(BotAI& ai,
         {
             if (s_last_wipe_chat_ms.compare_exchange_strong(last, wnow ? wnow : 1u))
             {
-                // Migration 9003: the text table's banter_raid_wipe key first; the builtin pool otherwise.
+                // Migration 0067: the text table's banter_raid_wipe key first; the builtin pool otherwise.
                 std::string wipe_line = BotTextMgr::instance().Get("banter_raid_wipe");
                 if (wipe_line.empty())
                 {

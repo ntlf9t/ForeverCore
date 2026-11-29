@@ -11,6 +11,7 @@
 -- own crate and Favor. Like the others: repeatable, offered only while you carry that crate, at both depot NPCs.
 -- Not covered (no data): Elite crates (91903 shows no reward on Wowhead and nothing makes an Elite crate) and the blue crates (no
 -- quest on Wowhead; 2026_11_20_41 keeps Stock Crate from making them). A Wowhead comment says 91906 also gives 15 silver: not added.
+-- From Jay Oliver's PR #403 (ForeverCore). Locale rows (ruRU, zhCN, zhTW titles and texts) are copied from 91899 too.
 -- Safe to run again.
 
 -- 1) 91900 / 91904: the right crate
@@ -125,3 +126,27 @@ INSERT INTO `spell_loot_template` (`Entry`, `ItemType`, `Item`, `Chance`, `Quest
 (1247168, 0, 248711, 0, 0, 1, 1, 1, 1, 'Read Label - Waylaid Crate: Artisan Fabrics'),
 (1247168, 0, 248712, 0, 0, 1, 1, 1, 1, 'Read Label - Waylaid Crate: Artisan Ingots'),
 (1247168, 0, 248713, 0, 0, 1, 1, 1, 1, 'Read Label - Waylaid Crate: Artisan Parts');
+
+-- 4) the same locale rows as 91899 (Russian and Chinese titles and texts)
+DELETE FROM `quest_template_locale` WHERE `ID` IN (91901, 91902, 91906, 91907);
+DELETE FROM `quest_offer_reward_locale` WHERE `ID` IN (91901, 91902, 91906, 91907);
+DELETE FROM `quest_request_items_locale` WHERE `ID` IN (91901, 91902, 91906, 91907);
+DROP TEMPORARY TABLE IF EXISTS `tmp_sealed_crate`;
+CREATE TEMPORARY TABLE `tmp_sealed_crate` SELECT * FROM `quest_template_locale` WHERE `ID` = 91899;
+UPDATE `tmp_sealed_crate` SET `ID` = 91901; INSERT INTO `quest_template_locale` SELECT * FROM `tmp_sealed_crate`;
+UPDATE `tmp_sealed_crate` SET `ID` = 91902; INSERT INTO `quest_template_locale` SELECT * FROM `tmp_sealed_crate`;
+UPDATE `tmp_sealed_crate` SET `ID` = 91906; INSERT INTO `quest_template_locale` SELECT * FROM `tmp_sealed_crate`;
+UPDATE `tmp_sealed_crate` SET `ID` = 91907; INSERT INTO `quest_template_locale` SELECT * FROM `tmp_sealed_crate`;
+DROP TEMPORARY TABLE IF EXISTS `tmp_sealed_crate`;
+CREATE TEMPORARY TABLE `tmp_sealed_crate` SELECT * FROM `quest_offer_reward_locale` WHERE `ID` = 91899;
+UPDATE `tmp_sealed_crate` SET `ID` = 91901; INSERT INTO `quest_offer_reward_locale` SELECT * FROM `tmp_sealed_crate`;
+UPDATE `tmp_sealed_crate` SET `ID` = 91902; INSERT INTO `quest_offer_reward_locale` SELECT * FROM `tmp_sealed_crate`;
+UPDATE `tmp_sealed_crate` SET `ID` = 91906; INSERT INTO `quest_offer_reward_locale` SELECT * FROM `tmp_sealed_crate`;
+UPDATE `tmp_sealed_crate` SET `ID` = 91907; INSERT INTO `quest_offer_reward_locale` SELECT * FROM `tmp_sealed_crate`;
+DROP TEMPORARY TABLE IF EXISTS `tmp_sealed_crate`;
+CREATE TEMPORARY TABLE `tmp_sealed_crate` SELECT * FROM `quest_request_items_locale` WHERE `ID` = 91899;
+UPDATE `tmp_sealed_crate` SET `ID` = 91901; INSERT INTO `quest_request_items_locale` SELECT * FROM `tmp_sealed_crate`;
+UPDATE `tmp_sealed_crate` SET `ID` = 91902; INSERT INTO `quest_request_items_locale` SELECT * FROM `tmp_sealed_crate`;
+UPDATE `tmp_sealed_crate` SET `ID` = 91906; INSERT INTO `quest_request_items_locale` SELECT * FROM `tmp_sealed_crate`;
+UPDATE `tmp_sealed_crate` SET `ID` = 91907; INSERT INTO `quest_request_items_locale` SELECT * FROM `tmp_sealed_crate`;
+DROP TEMPORARY TABLE IF EXISTS `tmp_sealed_crate`;

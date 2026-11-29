@@ -591,6 +591,11 @@ std::string Battleground::DescribeIndoors(Player const* player) const
         mogp, (mogp & 0x8) != 0, (mogp & 0x2000) != 0, rootId, adtId, groupId, row, rowFlags, player->GetAreaId(), area ? uint32(area->Flags[0]) : 0u);
 }
 
+uint8 Battleground::GetLfgRole(ChrSpecializationEntry const* spec)
+{
+    return uint8(spec ? spec->GetRole() : ChrSpecializationRole::Dps);
+}
+
 char const* Battleground::GetMountRefusal(Player const* player) const
 {
     if (isArena())
@@ -606,11 +611,6 @@ char const* Battleground::GetMountRefusal(Player const* player) const
         if (IsIndoorWmoGroup(mogp))
             return "the area is indoors";
     return nullptr;
-}
-
-uint8 Battleground::GetLfgRole(ChrSpecializationEntry const* spec)
-{
-    return uint8(spec ? spec->GetRole() : ChrSpecializationRole::Dps);
 }
 
 bool Battleground::IsMountRefused(Player const* player, bool checkStartArea) const
