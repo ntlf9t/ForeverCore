@@ -46,6 +46,9 @@ namespace CreatureRandomBuff
     // 掉落/经验/金币倍率，没有状态时返回 1.0
     float GetLootMultiplier(ObjectGuid guid);
 
+    // 经验倍率：蓝蛋/金蛋减半
+    float GetExperienceMultiplier(ObjectGuid guid);
+
     // 查询某只怪的 buff 信息（脚本日志/提示用）
     bool GetInfo(ObjectGuid guid, Info& info);
 

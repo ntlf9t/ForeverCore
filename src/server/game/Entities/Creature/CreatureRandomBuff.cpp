@@ -215,6 +215,13 @@ namespace CreatureRandomBuff
                 if (!row.weight)
                     continue;
 
+                // 蓝蛋（高危险/80%减伤）权重 ×5；金蛋（宝藏）×3。
+                // 注意：这是单个词条的抽取权重，不是最终刷新概率的精确倍率。
+                if (row.treasure)
+                    row.weight *= 3;
+                else if (row.percent >= 80)
+                    row.weight *= 5;
+
                 _pool.push_back(std::move(row));
             } while (result->NextRow());
         }
@@ -416,6 +423,21 @@ namespace CreatureRandomBuff
         std::lock_guard<std::mutex> lock(_stateMutex);
         auto it = _states.find(guid);
         return it != _states.end() ? it->second.info.lootMultiplier : 1.0f;
+    }
+
+    float GetExperienceMultiplier(ObjectGuid guid)
+    {
+        std::lock_guard<std::mutex> lock(_stateMutex);
+        auto it = _states.find(guid);
+        if (it == _states.end())
+            return 1.0f;
+
+        Info const& info = it->second.info;
+        // 蓝蛋 / 金蛋经验减半；掉落和金币不受影响
+        float multiplier = info.lootMultiplier;
+        if (info.dangerPercent >= 300 || info.treasure)
+            multiplier *= 0.5f;
+        return multiplier;
     }
 
     bool GetInfo(ObjectGuid guid, Info& info)
