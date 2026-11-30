@@ -11,5 +11,16 @@ INSERT INTO `creature_template_gossip` (`CreatureID`, `MenuID`, `VerifiedBuild`)
 (267328, 44733, 0),   -- Norzsh, Junior Mining Trainer (Durotar)
 (267333, 39905, 0),   -- Terunne Bearshaper, Junior Skinning Trainer (Teldrassil)
 (267334, 44733, 0);   -- Fanorran Stilloak, Junior Mining Trainer (Teldrassil)
+DELETE `stale` FROM `creature_trainer` `stale`
+JOIN `creature_trainer` `desired` ON `desired`.`CreatureID` = `stale`.`CreatureID`
+    AND `desired`.`MenuID` = 39905 AND `desired`.`OptionID` = 0 AND `desired`.`TrainerID` = `stale`.`TrainerID`
+WHERE `stale`.`CreatureID` IN (267327, 267333) AND `stale`.`TrainerID` = 1224
+    AND (`stale`.`MenuID` <> 39905 OR `stale`.`OptionID` <> 0);
 UPDATE `creature_trainer` SET `MenuID` = 39905, `OptionID` = 0 WHERE `CreatureID` IN (267327, 267333) AND `TrainerID` = 1224;
+
+DELETE `stale` FROM `creature_trainer` `stale`
+JOIN `creature_trainer` `desired` ON `desired`.`CreatureID` = `stale`.`CreatureID`
+    AND `desired`.`MenuID` = 44733 AND `desired`.`OptionID` = 0 AND `desired`.`TrainerID` = `stale`.`TrainerID`
+WHERE `stale`.`CreatureID` IN (267328, 267334) AND `stale`.`TrainerID` = 1223
+    AND (`stale`.`MenuID` <> 44733 OR `stale`.`OptionID` <> 0);
 UPDATE `creature_trainer` SET `MenuID` = 44733, `OptionID` = 0 WHERE `CreatureID` IN (267328, 267334) AND `TrainerID` = 1223;
