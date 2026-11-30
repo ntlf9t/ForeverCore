@@ -70,12 +70,15 @@ TEST_CASE("Key ring slots are the client's InvSlots 112..143", "[ClassicKeyRing]
     CHECK_FALSE(Player::IsBagPos((INVENTORY_SLOT_BAG_0 << 8) | 112));
 }
 
-TEST_CASE("Only items of the Keys bag family go on the key ring", "[ClassicKeyRing]")
+TEST_CASE("Keys bag family or key item class can go on the key ring", "[ClassicKeyRing]")
 {
+    ItemEntry basic{};
     ItemSparseEntry sparse{};
     ItemTemplate proto{};
+    proto.BasicData = &basic;
     proto.ExtendedData = &sparse;
 
+    basic.ClassID = ITEM_CLASS_MISCELLANEOUS;
     sparse.BagFamily = BAG_FAMILY_MASK_KEYS;
     CHECK(Player::CanGoInKeyRing(&proto));
 
@@ -85,6 +88,10 @@ TEST_CASE("Only items of the Keys bag family go on the key ring", "[ClassicKeyRi
     sparse.BagFamily = 0;
     CHECK_FALSE(Player::CanGoInKeyRing(&proto));
 
+    basic.ClassID = ITEM_CLASS_KEY;
+    CHECK(Player::CanGoInKeyRing(&proto));
+
+    basic.ClassID = ITEM_CLASS_MISCELLANEOUS;
     sparse.BagFamily = BAG_FAMILY_MASK_SOUL_SHARDS;
     CHECK_FALSE(Player::CanGoInKeyRing(&proto));
 

@@ -10840,6 +10840,8 @@ bool Player::IsInventoryPos(uint8 bag, uint8 slot)
         return true;
     if (bag == INVENTORY_SLOT_BAG_0 && (slot >= CHILD_EQUIPMENT_SLOT_START && slot < CHILD_EQUIPMENT_SLOT_END))
         return true;
+    if (IsKeyRingPos(bag, slot))
+        return true;
     return false;
 }
 
@@ -10863,7 +10865,8 @@ bool Player::IsKeyRingPos(uint8 bag, uint8 slot)
 
 bool Player::CanGoInKeyRing(ItemTemplate const* proto)
 {
-    return proto && (proto->GetBagFamily() & BAG_FAMILY_MASK_KEYS) != 0;
+    return proto && ((proto->GetBagFamily() & BAG_FAMILY_MASK_KEYS) != 0
+        || (proto->BasicData && proto->GetClass() == ITEM_CLASS_KEY));
 }
 
 bool Player::IsBankPos(uint8 bag, uint8 slot)
@@ -10906,6 +10909,9 @@ bool Player::IsValidPos(uint8 bag, uint8 slot, bool explicit_pos) const
     if (bag == NULL_BAG && !explicit_pos)
         return true;
 
+    if (bag == KEYRING_CONTAINER_SLOT)
+        return (slot == NULL_SLOT && !explicit_pos) || slot < KEYRING_SLOT_END - KEYRING_SLOT_START;
+
     if (bag == INVENTORY_SLOT_BAG_0)
     {
         // any post selected
@@ -10934,6 +10940,9 @@ bool Player::IsValidPos(uint8 bag, uint8 slot, bool explicit_pos) const
 
         // bank bag slots
         if (slot >= BANK_SLOT_BAG_START && slot < BANK_SLOT_BAG_END)
+            return true;
+
+        if (IsKeyRingPos(bag, slot))
             return true;
 
         return false;
@@ -11211,6 +11220,9 @@ bool Player::HasItemTotemCategory(uint32 TotemCategory) const
 
 InventoryResult Player::CanStoreItem_InSpecificSlot(uint8 bag, uint8 slot, ItemPosCountVec &dest, ItemTemplate const* pProto, uint32& count, bool swap, Item* pSrcItem) const
 {
+    if (IsKeyRingPos(bag, slot) && !CanGoInKeyRing(pProto))
+        return EQUIP_ERR_WRONG_BAG_TYPE;
+
     Item* pItem2 = GetItemByPos(bag, slot);
 
     // ignore move item (this slot will be empty at move)
@@ -11490,6 +11502,44 @@ InventoryResult Player::CanStoreItem(uint8 bag, uint8 slot, ItemPosCountVec &des
             return res;
         }
         count -= no_similar_count;
+    }
+
+    bool keyRingBag = bag == KEYRING_CONTAINER_SLOT;
+    if (keyRingBag)
+    {
+        if (!CanGoInKeyRing(pProto))
+            return EQUIP_ERR_WRONG_BAG_TYPE;
+
+        bag = INVENTORY_SLOT_BAG_0;
+        if (slot != NULL_SLOT)
+        {
+            if (slot >= KEYRING_SLOT_END - KEYRING_SLOT_START)
+                return EQUIP_ERR_WRONG_SLOT;
+            slot += KEYRING_SLOT_START;
+        }
+    }
+
+    // Keys looted, bought, traded or mailed are stored in the key ring before
+    // the ordinary backpack and equipped bags.
+    if ((bag == NULL_BAG || keyRingBag) && slot == NULL_SLOT && CanGoInKeyRing(pProto))
+    {
+        if (pProto->GetMaxStackSize() != 1)
+        {
+            res = CanStoreItem_InInventorySlots(KEYRING_SLOT_START, KEYRING_SLOT_END, dest, pProto, count, true, pItem, bag, slot);
+            if (Optional<InventoryResult> res2 = tryHandleInvStoreResult(res))
+                return *res2;
+        }
+
+        res = CanStoreItem_InInventorySlots(KEYRING_SLOT_START, KEYRING_SLOT_END, dest, pProto, count, false, pItem, bag, slot);
+        if (Optional<InventoryResult> res2 = tryHandleInvStoreResult(res))
+            return *res2;
+
+        if (keyRingBag)
+        {
+            if (no_space_count)
+                *no_space_count = count + no_similar_count;
+            return EQUIP_ERR_INV_FULL;
+        }
     }
 
     // in specific slot
