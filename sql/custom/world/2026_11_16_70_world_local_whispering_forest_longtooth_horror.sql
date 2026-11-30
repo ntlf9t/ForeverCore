@@ -75,10 +75,10 @@ INSERT INTO wf035_guard SELECT NOT @wf035_installed OR (
 -- not installed: 'Unmarked Whispering Forest backup already exists. Inspect it before applying.'
 INSERT INTO wf035_guard SELECT @wf035_installed OR (NOT EXISTS (SELECT 1 FROM forever_wf035_creature_before)
    AND NOT EXISTS (SELECT 1 FROM forever_wf035_group_before));
--- not installed: 'Expected 15 imported Longtooths and three surplus Horrors at their 0.1.36 spawn positions.'
-INSERT INTO wf035_guard SELECT @wf035_installed OR (SELECT COUNT(*) FROM creature c JOIN wf035_plan p ON p.guid=c.guid
-    WHERE c.map=0 AND c.id=p.entry AND ABS(c.position_x-p.x)<0.05
-      AND ABS(c.position_y-p.y)<0.05 AND ABS(c.position_z-p.z)<0.05) = 18;
+-- not installed: 'Every remaining imported Longtooth and surplus Horror must be at its 0.1.36 spawn position.'
+INSERT INTO wf035_guard SELECT @wf035_installed OR NOT EXISTS (SELECT 1 FROM creature c JOIN wf035_plan p ON p.guid=c.guid
+    WHERE c.map<>0 OR c.id<>p.entry OR ABS(c.position_x-p.x)>=0.05
+       OR ABS(c.position_y-p.y)>=0.05 OR ABS(c.position_z-p.z)>=0.05);
 -- not installed: 'Found a custom spawn-specific dependency. Review it before removing these spawns.'
 INSERT INTO wf035_guard SELECT @wf035_installed OR NOT EXISTS (SELECT 1 FROM wf035_plan p WHERE
           EXISTS (SELECT 1 FROM pool_members r WHERE r.type=0 AND r.spawnId=p.guid)
@@ -102,7 +102,7 @@ DELETE g FROM spawn_group g JOIN forever_wf035_group_before b
 DELETE c FROM creature c JOIN wf035_plan p ON p.guid=c.guid AND p.entry=c.id WHERE c.map=0 AND NOT @wf035_installed;
 -- 'Unexpected number of removed creatures. Transaction reverted.'
 SET @wf035_deleted = ROW_COUNT();
-INSERT INTO wf035_guard SELECT @wf035_installed OR @wf035_deleted = 18;
+INSERT INTO wf035_guard SELECT @wf035_installed OR @wf035_deleted = (SELECT COUNT(*) FROM forever_wf035_creature_before);
 -- our 2026_11_12_21 gave these Longtooths level 8-9; that row would point at a missing spawn and log an error at startup
 DELETE l FROM creature_classic_level_spawn l JOIN wf035_plan p ON p.guid=l.guid
 WHERE NOT EXISTS (SELECT 1 FROM creature c WHERE c.guid=l.guid);
