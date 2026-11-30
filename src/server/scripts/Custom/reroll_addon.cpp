@@ -113,9 +113,10 @@ namespace
         };
 
         auto const& names = EnchantNames();
-        for (EnchantmentSlot slot : affixSlots)
+        uint32 const affixCount = ItemScoreAffix::GetAffixCount(item);
+        for (uint32 i = 0; i < affixCount; ++i)
         {
-            uint32 const ench = item->GetEnchantmentId(slot);
+            uint32 const ench = item->GetEnchantmentId(affixSlots[i]);
             if (!ench)
                 continue;
 
@@ -138,8 +139,9 @@ namespace
         };
 
         uint32 const score = ItemScoreAffix::GetScore(item);
+        uint32 const affixCount = ItemScoreAffix::GetAffixCount(item);
         oss << ";b:";
-        for (uint32 i = 0; i < 3; ++i)
+        for (uint32 i = 0; i < affixCount; ++i)
         {
             if (i)
                 oss << ',';
@@ -250,7 +252,7 @@ namespace
 
     void DoLine(Player* player, Item* item, uint32 index)
     {
-        if (index >= 3)
+        if (!item || index >= ItemScoreAffix::GetAffixCount(item))
         {
             Reply(player, "err;badindex");
             return;

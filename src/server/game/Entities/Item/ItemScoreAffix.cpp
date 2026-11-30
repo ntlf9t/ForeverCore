@@ -644,6 +644,20 @@ void ItemScoreAffix::Migrate(Player* owner, Item* item)
     }
     DeleteBudget(itemGuid, 3);
 
+    // 绿色只能有 2 条：清掉旧漏洞洗出来的第 3 条
+    if (ItemTemplate const* proto = item->GetTemplate())
+    {
+        uint32 const allowed = CountForQuality(proto->GetQuality());
+        for (uint32 i = allowed; i < AffixSlotCount; ++i)
+        {
+            if (item->GetEnchantmentId(AFFIX_SLOTS[i]))
+            {
+                item->SetEnchantment(AFFIX_SLOTS[i], 0, 0, 0);
+                SetLineBudget(item, i, 0);
+            }
+        }
+    }
+
     if (owner)
         item->SetState(ITEM_CHANGED, owner);
 }
@@ -783,6 +797,13 @@ void ItemScoreAffix::Reroll(Player* owner, Item* item, bool maxScore)
 
     item->SetState(ITEM_CHANGED, owner);
 }
+uint32 ItemScoreAffix::GetAffixCount(Item const* item)
+{
+    if (!item || !item->GetTemplate())
+        return 0;
+    return CountForQuality(item->GetTemplate()->GetQuality());
+}
+
 uint32 ItemScoreAffix::GetScore(Item const* item)
 {
     if (!item)
@@ -866,6 +887,10 @@ void ItemScoreAffix::RerollLine(Player* owner, Item* item, uint32 index)
 
     ItemTemplate const* proto = item->GetTemplate();
     if (!proto)
+        return;
+
+    // 绿色只有 2 条词条，不能通过单条洗练强行补第 3 条
+    if (index >= CountForQuality(proto->GetQuality()))
         return;
 
     if (proto->GetClass() != ITEM_CLASS_WEAPON && proto->GetClass() != ITEM_CLASS_ARMOR)

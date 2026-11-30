@@ -44,6 +44,9 @@ namespace ItemScoreAffix
     // 当前评分（0 = 没有评分行）
     uint32 GetScore(Item const* item);
 
+    // 当前品质允许的词条数量（绿色 2，蓝色/紫色/橙色 3）
+    uint32 GetAffixCount(Item const* item);
+
     // 单条词条预算（存在 characters.item_score_affix_budget）
     uint32 GetLineBudget(Item* item, uint32 index);
     void SetLineBudget(Item* item, uint32 index, uint32 budget);
