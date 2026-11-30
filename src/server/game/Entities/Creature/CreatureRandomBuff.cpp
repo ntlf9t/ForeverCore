@@ -418,6 +418,26 @@ namespace CreatureRandomBuff
         creature->RemoveAurasDueToSpell(17);
     }
 
+    bool ForceBlueEgg(Creature* creature)
+    {
+        if (!creature || !creature->IsInWorld() || !CanHaveBuffs(creature))
+            return false;
+
+        Info info;
+        if (GetInfo(creature->GetGUID(), info) && info.dangerPercent >= 300)
+            return true;
+
+        // 正常随机最多尝试 32 次；蓝蛋词条权重已经提高，通常几次就会成功
+        for (uint32 attempt = 0; attempt < 32; ++attempt)
+        {
+            Apply(creature);
+            if (GetInfo(creature->GetGUID(), info) && info.dangerPercent >= 300)
+                return true;
+        }
+
+        return false;
+    }
+
     float GetLootMultiplier(ObjectGuid guid)
     {
         std::lock_guard<std::mutex> lock(_stateMutex);

@@ -103,6 +103,38 @@ namespace
         ChatHandler(player->GetSession()).SendSysMessage(msg);
     }
 
+    bool HandleBlueEggCommand(ChatHandler* handler)
+    {
+        Player* player = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
+        if (!player)
+            return false;
+
+        Creature* target = player->GetSelectedUnit() ? player->GetSelectedUnit()->ToCreature() : nullptr;
+        if (!target || !target->IsAlive())
+        {
+            handler->SendSysMessage("请选中一只活着的怪物。");
+            handler->SetSentErrorMessage(true);
+            return false;
+        }
+
+        CreatureRandomBuff::Info info;
+        if (CreatureRandomBuff::GetInfo(target->GetGUID(), info) && info.dangerPercent >= 300)
+        {
+            handler->SendSysMessage("目标已经是蓝蛋。");
+            return true;
+        }
+
+        if (CreatureRandomBuff::ForceBlueEgg(target))
+        {
+            handler->SendSysMessage("目标已强制变成蓝蛋。");
+            return true;
+        }
+
+        handler->SendSysMessage("强制蓝蛋失败。");
+        handler->SetSentErrorMessage(true);
+        return false;
+    }
+
     bool HandleDungeonCommand(ChatHandler* handler, Optional<std::string> mode, Optional<uint32> spellId)
     {
         if (!mode)
@@ -246,6 +278,7 @@ public:
         static ChatCommandTable commandTable =
         {
             { "dungeon", HandleDungeonCommand, rbac::RBAC_PERM_COMMAND_DUNGEON_DIFFICULTY, Console::No },
+            { "blueegg", HandleBlueEggCommand, rbac::RBAC_PERM_COMMAND_DUNGEON_DIFFICULTY, Console::No },
         };
         return commandTable;
     }
