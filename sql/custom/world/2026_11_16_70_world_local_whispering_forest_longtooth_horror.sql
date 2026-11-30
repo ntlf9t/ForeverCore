@@ -8,9 +8,8 @@
 --     46000004-46000007 in pool 2603960 (one up at a time). His file stops on any pool membership, so that pool goes first, and
 --     18 rows are removed (15 Longtooths + 46000004, 46000005, 46000007) instead of his 23.
 --   * our level 8-9 rows for the Longtooths (creature_classic_level_spawn, 2026_11_12_21) go with them.
---   * a realm that already ran his own pack has his receipt and 23 backup rows; that is accepted as installed. A database with
---     none of the planned spawns or group memberships left is also treated as installed. Partial removals are completed from
---     whichever exact source rows remain.
+--   * a realm that already ran his own pack has his receipt and 23 backup rows; that is accepted as installed. Without a receipt,
+--     partial removals are completed from whichever exact source rows remain.
 CREATE TABLE IF NOT EXISTS forever_wf035_creature_before LIKE creature;
 CREATE TABLE IF NOT EXISTS forever_wf035_group_before LIKE spawn_group;
 CREATE TABLE IF NOT EXISTS forever_wf035_receipt (
@@ -44,11 +43,7 @@ START TRANSACTION;
 DELETE FROM pool_members WHERE type = 0 AND poolSpawnId = 2603960 AND spawnId IN (46000004,46000005,46000006,46000007);
 DELETE FROM pool_template WHERE entry = 2603960;
 
-SET @wf035_installed = EXISTS (SELECT 1 FROM forever_wf035_receipt WHERE patch_id=1)
-    OR (
-        NOT EXISTS (SELECT 1 FROM creature c JOIN wf035_plan p ON p.guid=c.guid)
-        AND NOT EXISTS (SELECT 1 FROM spawn_group g JOIN wf035_plan p ON p.guid=g.spawnId WHERE g.spawnType=0)
-    );
+SET @wf035_installed = EXISTS (SELECT 1 FROM forever_wf035_receipt WHERE patch_id=1);
 
 INSERT IGNORE INTO forever_wf035_creature_before
 SELECT c.* FROM creature c JOIN wf035_plan p ON p.guid=c.guid
