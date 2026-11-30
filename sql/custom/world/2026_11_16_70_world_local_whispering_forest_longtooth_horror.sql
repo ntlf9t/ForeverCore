@@ -19,7 +19,20 @@ CREATE TABLE IF NOT EXISTS forever_wf035_receipt (
 ) ENGINE=InnoDB;
 
 DROP TEMPORARY TABLE IF EXISTS wf035_plan, wf035_guard;
-CREATE TEMPORARY TABLE wf035_guard (ok TINYINT NOT NULL, CONSTRAINT wf035_unexpected_world_data CHECK (ok = 1));
+CREATE TEMPORARY TABLE wf035_guard (
+    stage TINYINT UNSIGNED NOT NULL,
+    ok TINYINT NOT NULL,
+    CONSTRAINT wf035_crypt_horror CHECK (stage <> 1 OR ok = 1),
+    CONSTRAINT wf035_forest_wolves CHECK (stage <> 2 OR ok = 1),
+    CONSTRAINT wf035_unexpected_spawn CHECK (stage <> 3 OR ok = 1),
+    CONSTRAINT wf035_installed_backup CHECK (stage <> 4 OR ok = 1),
+    CONSTRAINT wf035_unmarked_backup CHECK (stage <> 5 OR ok = 1),
+    CONSTRAINT wf035_spawn_positions CHECK (stage <> 6 OR ok = 1),
+    CONSTRAINT wf035_spawn_dependencies CHECK (stage <> 7 OR ok = 1),
+    CONSTRAINT wf035_group_templates CHECK (stage <> 8 OR ok = 1),
+    CONSTRAINT wf035_deleted_count CHECK (stage <> 9 OR ok = 1),
+    CONSTRAINT wf035_final_state CHECK (stage <> 10 OR ok = 1)
+);
 CREATE TEMPORARY TABLE wf035_plan (
     guid BIGINT UNSIGNED PRIMARY KEY,
     entry INT UNSIGNED NOT NULL,
@@ -46,16 +59,16 @@ DELETE FROM pool_members WHERE type = 0 AND poolSpawnId = 2603960 AND spawnId IN
 DELETE FROM pool_template WHERE entry = 2603960;
 
 -- 'Missing or modified crypt Horror 46000006. Check this world database.'
-INSERT INTO wf035_guard SELECT COUNT(*) = 1 FROM creature
+INSERT INTO wf035_guard SELECT 1, COUNT(*) = 1 FROM creature
 WHERE guid=46000006 AND map=0 AND id=260396 AND MovementType=0
   AND wander_distance=0 AND spawntimesecs=300 AND ABS(position_x-2005.90)<0.05
   AND ABS(position_y-2626.65)<0.05 AND ABS(position_z-108.00)<0.05;
 -- 'Expected four existing Rabid Forest Wolf spawns in Whispering Forest.'
-INSERT INTO wf035_guard SELECT COUNT(*) = 4 FROM creature
+INSERT INTO wf035_guard SELECT 2, COUNT(*) = 4 FROM creature
 WHERE guid BETWEEN 27773000 AND 27773003 AND id=277730 AND map=0
   AND position_x BETWEEN 1750 AND 2050 AND position_y BETWEEN 2150 AND 2400;
 -- 'Unexpected additional Longtooth or Horror near the patch area. Review custom spawns.'
-INSERT INTO wf035_guard SELECT NOT EXISTS (SELECT 1 FROM creature c LEFT JOIN wf035_plan p ON p.guid=c.guid
+INSERT INTO wf035_guard SELECT 3, NOT EXISTS (SELECT 1 FROM creature c LEFT JOIN wf035_plan p ON p.guid=c.guid
            WHERE c.map=0 AND c.id IN (5288,260396) AND c.guid<>46000006 AND p.guid IS NULL
              AND c.position_x BETWEEN 1575 AND 2125 AND c.position_y BETWEEN 1990 AND 2700);
 
@@ -65,7 +78,7 @@ SET @wf035_installed = EXISTS (SELECT 1 FROM forever_wf035_receipt WHERE patch_i
         AND NOT EXISTS (SELECT 1 FROM spawn_group g JOIN wf035_plan p ON p.guid=g.spawnId WHERE g.spawnType=0)
     );
 -- installed before: 'The installed patch has an incomplete or unexpected backup.'
-INSERT INTO wf035_guard SELECT NOT @wf035_installed OR (
+INSERT INTO wf035_guard SELECT 4, NOT @wf035_installed OR (
        (SELECT COUNT(*) FROM forever_wf035_creature_before) IN (18,23)
    AND (SELECT COUNT(*) FROM forever_wf035_group_before) = (SELECT group_rows FROM forever_wf035_receipt WHERE patch_id=1)
    AND NOT EXISTS (SELECT 1 FROM forever_wf035_creature_before b LEFT JOIN wf035_plan p ON p.guid=b.guid
@@ -73,14 +86,14 @@ INSERT INTO wf035_guard SELECT NOT @wf035_installed OR (
    AND NOT EXISTS (SELECT 1 FROM forever_wf035_group_before g LEFT JOIN forever_wf035_creature_before p ON p.guid=g.spawnId
                    WHERE g.spawnType<>0 OR p.guid IS NULL));
 -- not installed: 'Unmarked Whispering Forest backup already exists. Inspect it before applying.'
-INSERT INTO wf035_guard SELECT @wf035_installed OR (NOT EXISTS (SELECT 1 FROM forever_wf035_creature_before)
+INSERT INTO wf035_guard SELECT 5, @wf035_installed OR (NOT EXISTS (SELECT 1 FROM forever_wf035_creature_before)
    AND NOT EXISTS (SELECT 1 FROM forever_wf035_group_before));
 -- not installed: 'Every remaining imported Longtooth and surplus Horror must be at its 0.1.36 spawn position.'
-INSERT INTO wf035_guard SELECT @wf035_installed OR NOT EXISTS (SELECT 1 FROM creature c JOIN wf035_plan p ON p.guid=c.guid
+INSERT INTO wf035_guard SELECT 6, @wf035_installed OR NOT EXISTS (SELECT 1 FROM creature c JOIN wf035_plan p ON p.guid=c.guid
     WHERE c.map<>0 OR c.id<>p.entry OR ABS(c.position_x-p.x)>=0.05
        OR ABS(c.position_y-p.y)>=0.05 OR ABS(c.position_z-p.z)>=0.05);
 -- not installed: 'Found a custom spawn-specific dependency. Review it before removing these spawns.'
-INSERT INTO wf035_guard SELECT @wf035_installed OR NOT EXISTS (SELECT 1 FROM wf035_plan p WHERE
+INSERT INTO wf035_guard SELECT 7, @wf035_installed OR NOT EXISTS (SELECT 1 FROM wf035_plan p WHERE
           EXISTS (SELECT 1 FROM pool_members r WHERE r.type=0 AND r.spawnId=p.guid)
        OR EXISTS (SELECT 1 FROM creature_addon r WHERE r.guid=p.guid)
        OR EXISTS (SELECT 1 FROM creature_formations r WHERE r.leaderGUID=p.guid OR r.memberGUID=p.guid)
@@ -88,7 +101,7 @@ INSERT INTO wf035_guard SELECT @wf035_installed OR NOT EXISTS (SELECT 1 FROM wf0
        OR EXISTS (SELECT 1 FROM linked_respawn r WHERE r.guid=p.guid OR r.linkedGuid=p.guid)
        OR EXISTS (SELECT 1 FROM smart_scripts r WHERE r.source_type=0 AND r.entryorguid=-CAST(p.guid AS SIGNED)));
 -- not installed: 'An original spawn membership has no matching template. Review this world database.'
-INSERT INTO wf035_guard SELECT @wf035_installed OR NOT EXISTS (SELECT 1 FROM wf035_plan p
+INSERT INTO wf035_guard SELECT 8, @wf035_installed OR NOT EXISTS (SELECT 1 FROM wf035_plan p
        JOIN spawn_group g ON g.spawnType=0 AND g.spawnId=p.guid
        LEFT JOIN spawn_group_template t ON t.groupId=g.groupId WHERE t.groupId IS NULL);
 
@@ -102,12 +115,12 @@ DELETE g FROM spawn_group g JOIN forever_wf035_group_before b
 DELETE c FROM creature c JOIN wf035_plan p ON p.guid=c.guid AND p.entry=c.id WHERE c.map=0 AND NOT @wf035_installed;
 -- 'Unexpected number of removed creatures. Transaction reverted.'
 SET @wf035_deleted = ROW_COUNT();
-INSERT INTO wf035_guard SELECT @wf035_installed OR @wf035_deleted = (SELECT COUNT(*) FROM forever_wf035_creature_before);
+INSERT INTO wf035_guard SELECT 9, @wf035_installed OR @wf035_deleted = (SELECT COUNT(*) FROM forever_wf035_creature_before);
 -- our 2026_11_12_21 gave these Longtooths level 8-9; that row would point at a missing spawn and log an error at startup
 DELETE l FROM creature_classic_level_spawn l JOIN wf035_plan p ON p.guid=l.guid
 WHERE NOT EXISTS (SELECT 1 FROM creature c WHERE c.guid=l.guid);
 -- 'A removed GUID or its group membership exists. Check for a world update or local changes.'
-INSERT INTO wf035_guard SELECT NOT EXISTS (SELECT 1 FROM creature c JOIN wf035_plan p ON p.guid=c.guid)
+INSERT INTO wf035_guard SELECT 10, NOT EXISTS (SELECT 1 FROM creature c JOIN wf035_plan p ON p.guid=c.guid)
    AND NOT EXISTS (SELECT 1 FROM spawn_group g JOIN forever_wf035_creature_before p ON p.guid=g.spawnId WHERE g.spawnType=0);
 COMMIT;
 DROP TEMPORARY TABLE wf035_plan, wf035_guard;
