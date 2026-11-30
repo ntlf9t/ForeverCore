@@ -2,7 +2,9 @@
 -- (worldserver.conf, default 0): this file only puts the spawns in spawn group 901036 (dynamic rate flag). Runs after _66.
 -- Run on the matching 0.1.35 world database with the server stopped.
 START TRANSACTION;
-INSERT INTO spawn_group_template(groupId,groupName,groupFlags) VALUES (901036,'Forever 0.1.35 - normal outdoor combat expansion',9);
+INSERT INTO spawn_group_template(groupId,groupName,groupFlags)
+VALUES (901036,'Forever 0.1.35 - normal outdoor combat expansion',9)
+ON DUPLICATE KEY UPDATE groupName=VALUES(groupName), groupFlags=VALUES(groupFlags);
 INSERT INTO spawn_group(groupId,spawnType,spawnId)
 SELECT 901036,0,c.guid FROM creature c JOIN creature_template t ON t.entry=c.id
 WHERE c.map IN (0,1,2991) AND c.spawntimesecs>0 AND t.Classification=0
