@@ -834,6 +834,7 @@ enum AccountBankBagSlots
 // (client 70790 bag/slot to InvSlot at rva 0x2605400: slot + 112 for slots 0..31). 108..111 are the client's account bank tabs 6..9.
 enum KeyRingSlots : uint8                                   // 32 slots
 {
+    KEYRING_CONTAINER_SLOT       = 254,                       // client container id -2
     KEYRING_SLOT_START          = 112,
     KEYRING_SLOT_END            = 144
 };
