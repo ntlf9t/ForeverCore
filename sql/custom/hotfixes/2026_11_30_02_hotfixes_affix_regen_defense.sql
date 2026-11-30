@@ -2,7 +2,7 @@
 -- 单位：生命/法力每 5 秒。
 
 -- 防御技能 +23 ~ +45，EffectArg1=12 表示防御技能
-INSERT INTO `hotfixes`.`spell_item_enchantment`
+INSERT IGNORE INTO `hotfixes`.`spell_item_enchantment`
 (`ID`, `Name`, `Effect1`, `EffectArg1`, `EffectPointsMin1`, `VerifiedBuild`) VALUES
 (261000, '+23 防御技能', 5, 12, 23, 70938),
 (261001, '+24 防御技能', 5, 12, 24, 70938),
