@@ -9,6 +9,7 @@
 #include "ChatCommand.h"
 #include "Creature.h"
 #include "CreatureRandomBuff.h"
+#include "Item.h"
 #include "Map.h"
 #include "Player.h"
 #include "RBAC.h"
@@ -217,6 +218,55 @@ namespace
     }
 }
 
+class item_polluted_scroll : public ItemScript
+{
+public:
+    item_polluted_scroll() : ItemScript("item_polluted_scroll") { }
+
+    bool OnUse(Player* player, Item* item, SpellCastTargets const& targets, ObjectGuid /*castId*/) override
+    {
+        if (!player || !item)
+            return false;
+
+        Unit* unit = targets.GetUnitTarget();
+        if (!unit)
+            unit = player->GetSelectedUnit();
+
+        Creature* target = unit ? unit->ToCreature() : nullptr;
+        if (!target || !target->IsAlive())
+        {
+            ChatHandler(player->GetSession()).SendSysMessage("请选中一只活着的怪物。");
+            return false;
+        }
+
+        CreatureRandomBuff::Info info;
+        if (CreatureRandomBuff::GetInfo(target->GetGUID(), info))
+        {
+            if (info.dangerPercent >= 300)
+            {
+                ChatHandler(player->GetSession()).SendSysMessage("目标已经是蓝蛋。");
+                return false;
+            }
+            if (info.treasure)
+            {
+                ChatHandler(player->GetSession()).SendSysMessage("金蛋不能使用污染卷轴。");
+                return false;
+            }
+        }
+
+        if (!CreatureRandomBuff::ForceBlueEgg(target))
+        {
+            ChatHandler(player->GetSession()).SendSysMessage("污染卷轴生效失败。");
+            return false;
+        }
+
+        uint32 count = 1;
+        player->DestroyItemCount(item, count, true);
+        ChatHandler(player->GetSession()).SendSysMessage("目标已被污染成蓝蛋。");
+        return true;
+    }
+};
+
 class creature_random_buff_playerscript : public PlayerScript
 {
 public:
@@ -286,6 +336,7 @@ public:
 
 void AddSC_creature_random_buff()
 {
+    new item_polluted_scroll();
     new creature_random_buff_playerscript();
     new creature_random_buff_commandscript();
 }
