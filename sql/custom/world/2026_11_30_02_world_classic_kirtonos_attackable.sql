@@ -1,6 +1,13 @@
 -- Kirtonos starts immune while the brazier intro runs. The engage event made
 -- him aggressive after four seconds, but left UNIT_FLAG_IMMUNE_TO_PC set.
 
+DELETE `target` FROM `smart_scripts` `target`
+JOIN `smart_scripts` `source` ON `source`.`entryorguid` = `target`.`entryorguid`
+  AND `source`.`source_type` = `target`.`source_type` AND `source`.`id` = `target`.`id`
+  AND `source`.`link` = 0 AND `source`.`action_type` = 8
+WHERE `target`.`entryorguid` = 10506 AND `target`.`source_type` = 0
+  AND `target`.`id` = 13 AND `target`.`link` = 14;
+
 UPDATE `smart_scripts`
 SET `link` = 14
 WHERE `entryorguid` = 10506
