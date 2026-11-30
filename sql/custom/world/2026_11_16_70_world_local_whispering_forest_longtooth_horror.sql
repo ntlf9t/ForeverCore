@@ -9,7 +9,8 @@
 --     46000004-46000007 in pool 2603960 (one up at a time). His file stops on any pool membership, so that pool goes first, and
 --     18 rows are removed (15 Longtooths + 46000004, 46000005, 46000007) instead of his 23.
 --   * our level 8-9 rows for the Longtooths (creature_classic_level_spawn, 2026_11_12_21) go with them.
---   * a realm that already ran his own pack has his receipt and 23 backup rows; that is accepted as installed.
+--   * a realm that already ran his own pack has his receipt and 23 backup rows; that is accepted as installed. A database with
+--     none of the planned spawns or group memberships left is also already in the desired state, but partial removals still fail.
 CREATE TABLE IF NOT EXISTS forever_wf035_creature_before LIKE creature;
 CREATE TABLE IF NOT EXISTS forever_wf035_group_before LIKE spawn_group;
 CREATE TABLE IF NOT EXISTS forever_wf035_receipt (
@@ -58,7 +59,11 @@ INSERT INTO wf035_guard SELECT NOT EXISTS (SELECT 1 FROM creature c LEFT JOIN wf
            WHERE c.map=0 AND c.id IN (5288,260396) AND c.guid<>46000006 AND p.guid IS NULL
              AND c.position_x BETWEEN 1575 AND 2125 AND c.position_y BETWEEN 1990 AND 2700);
 
-SET @wf035_installed = EXISTS (SELECT 1 FROM forever_wf035_receipt WHERE patch_id=1);
+SET @wf035_installed = EXISTS (SELECT 1 FROM forever_wf035_receipt WHERE patch_id=1)
+    OR (
+        NOT EXISTS (SELECT 1 FROM creature c JOIN wf035_plan p ON p.guid=c.guid)
+        AND NOT EXISTS (SELECT 1 FROM spawn_group g JOIN wf035_plan p ON p.guid=g.spawnId WHERE g.spawnType=0)
+    );
 -- installed before: 'The installed patch has an incomplete or unexpected backup.'
 INSERT INTO wf035_guard SELECT NOT @wf035_installed OR (
        (SELECT COUNT(*) FROM forever_wf035_creature_before) IN (18,23)
