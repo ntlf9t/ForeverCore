@@ -32,7 +32,13 @@ namespace
         SPELL_FREEZE            = 18763,
         SPELL_FEAR              = 26070,
         SPELL_CHILLNOVA         = 18099,
-        SPELL_FROSTVOLLEY       = 8398
+        SPELL_FROSTVOLLEY       = 8398,
+        SPELL_BOON_OF_LIFE      = 17179
+    };
+
+    enum ClassicRasMisc
+    {
+        DISPLAY_ID_HUMAN        = 49
     };
 }
 
@@ -56,7 +62,14 @@ struct classic_boss_boss_ras_frostwhisper : public ScriptedAI
     void Reset() override
     {
         Initialize();
+        me->SetDisplayId(me->GetNativeDisplayId());
         DoCastSelf(SPELL_ICEARMOR, true);
+    }
+
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spellInfo) override
+    {
+        if (target == me && spellInfo->Id == SPELL_BOON_OF_LIFE)
+            me->SetDisplayId(DISPLAY_ID_HUMAN);
     }
 
     void UpdateAI(uint32 diff) override
