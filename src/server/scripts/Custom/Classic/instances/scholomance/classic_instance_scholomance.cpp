@@ -276,6 +276,24 @@ public:
 
             switch (unit->GetEntry())
             {
+                case 10502:
+                    SetData(TYPE_ILLUCIABAROV, DONE);
+                    break;
+                case 10504:
+                    SetData(TYPE_ALEXEIBAROV, DONE);
+                    break;
+                case 10505:
+                    SetData(TYPE_MALICIA, DONE);
+                    break;
+                case 10507:
+                    SetData(TYPE_RAVENIAN, DONE);
+                    break;
+                case 10901:
+                    SetData(TYPE_POLKELT, DONE);
+                    break;
+                case 11261:
+                    SetData(TYPE_THEOLEN, DONE);
+                    break;
                 case NPC_KIRTONOS:
                     OpenDoorIfClosed(_gateKirtonosGUID);
                     break;
@@ -406,12 +424,17 @@ public:
 
         void SummonGandlingIfPossible()
         {
-            if (GetData(TYPE_GANDLING) == SPECIAL)
+            if (GetData(TYPE_GANDLING) != SPECIAL)
+                return;
+
+            if (TempSummon* gandling = instance->SummonCreature(NPC_GANDLING, Position(180.771f, -5.4286f, 75.5702f, 1.29154f)))
             {
-                if (TempSummon* gandling = instance->SummonCreature(NPC_GANDLING, Position(180.771f, -5.4286f, 75.5702f, 1.29154f)))
-                    gandling->SetTempSummonType(TEMPSUMMON_DEAD_DESPAWN);
+                gandling->SetTempSummonType(TEMPSUMMON_DEAD_DESPAWN);
                 SetData(TYPE_GANDLING, IN_PROGRESS);
+                return;
             }
+
+            _summonGandlingPending = true;
         }
 
         mutable std::array<uint32, INSTANCE_SCHOLOMANCE_MAX_ENCOUNTER> _encounter;
