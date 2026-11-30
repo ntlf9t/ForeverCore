@@ -383,7 +383,7 @@ INSERT INTO `pool_template` (`entry`, `max_limit`, `description`) VALUES (140010
 (1400108,140,'Copper Vein on Zephyris'),
 (1400109,15,'Water Barrel on Zephyris'),
 (1400110,3,'Peacebloom in the Ruins of Lordaeron');
-INSERT INTO `pool_members` (`type`, `spawnId`, `poolSpawnId`, `chance`, `description`) VALUES (1,21100000,1400104,0,'Silverleaf on Zephyris'),
+INSERT IGNORE INTO `pool_members` (`type`, `spawnId`, `poolSpawnId`, `chance`, `description`) VALUES (1,21100000,1400104,0,'Silverleaf on Zephyris'),
 (1,21100001,1400104,0,'Silverleaf on Zephyris'),
 (1,21100002,1400104,0,'Silverleaf on Zephyris'),
 (1,21100003,1400104,0,'Silverleaf on Zephyris'),
@@ -695,7 +695,7 @@ INSERT INTO `pool_members` (`type`, `spawnId`, `poolSpawnId`, `chance`, `descrip
 (1,21100309,1400108,0,'Copper Vein on Zephyris'),
 (1,21100310,1400108,0,'Copper Vein on Zephyris'),
 (1,21100311,1400108,0,'Copper Vein on Zephyris');
-INSERT INTO `pool_members` (`type`, `spawnId`, `poolSpawnId`, `chance`, `description`) VALUES (1,21100312,1400108,0,'Copper Vein on Zephyris'),
+INSERT IGNORE INTO `pool_members` (`type`, `spawnId`, `poolSpawnId`, `chance`, `description`) VALUES (1,21100312,1400108,0,'Copper Vein on Zephyris'),
 (1,21100313,1400108,0,'Copper Vein on Zephyris'),
 (1,21100314,1400108,0,'Copper Vein on Zephyris'),
 (1,21100315,1400108,0,'Copper Vein on Zephyris'),
@@ -937,7 +937,7 @@ INSERT INTO `pool_members` (`type`, `spawnId`, `poolSpawnId`, `chance`, `descrip
 (1,21201351,1400103,0,'Stunted Silverleaf in the Eastern Kingdoms starting zones'),
 (1,21201352,1400103,0,'Stunted Silverleaf in the Eastern Kingdoms starting zones'),
 (1,21201353,1400103,0,'Stunted Silverleaf in the Eastern Kingdoms starting zones');
-INSERT INTO `pool_members` (`type`, `spawnId`, `poolSpawnId`, `chance`, `description`) VALUES (1,21201354,1400103,0,'Stunted Silverleaf in the Eastern Kingdoms starting zones'),
+INSERT IGNORE INTO `pool_members` (`type`, `spawnId`, `poolSpawnId`, `chance`, `description`) VALUES (1,21201354,1400103,0,'Stunted Silverleaf in the Eastern Kingdoms starting zones'),
 (1,21201355,1400103,0,'Stunted Silverleaf in the Eastern Kingdoms starting zones'),
 (1,21201356,1400103,0,'Stunted Silverleaf in the Eastern Kingdoms starting zones'),
 (1,21201357,1400103,0,'Stunted Silverleaf in the Eastern Kingdoms starting zones'),
