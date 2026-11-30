@@ -2,7 +2,7 @@
 -- 单位：生命/法力每 5 秒；防御技能为装备后增加的防御技能点。
 
 -- 防御技能 +23 ~ +45
-INSERT INTO `world`.`item_score_ench_name` (`ench`, `name`) VALUES
+INSERT IGNORE INTO `world`.`item_score_ench_name` (`ench`, `name`) VALUES
 (261000, '+23 防御技能'),
 (261001, '+24 防御技能'),
 (261002, '+25 防御技能'),
@@ -27,7 +27,7 @@ INSERT INTO `world`.`item_score_ench_name` (`ench`, `name`) VALUES
 (261021, '+44 防御技能'),
 (261022, '+45 防御技能');
 
-INSERT INTO `world`.`item_score_enchant` (`ench`, `level`, `weight`, `mask`, `kind`) VALUES
+INSERT IGNORE INTO `world`.`item_score_enchant` (`ench`, `level`, `weight`, `mask`, `kind`) VALUES
 (261000, 230, 6, 127, 12),
 (261001, 240, 6, 127, 12),
 (261002, 250, 6, 127, 12),
