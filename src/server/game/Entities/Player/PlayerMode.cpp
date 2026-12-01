@@ -41,7 +41,7 @@ namespace
             double const amounts[] = { glassDamage, glassTaken, loneDamage, loneTaken, loneHealth };
             for (uint8 effectIndex = 0; effectIndex < std::size(amounts); ++effectIndex)
                 if (AuraEffect* effect = aura->GetEffect(SpellEffIndex(effectIndex)))
-                    effect->ChangeAmount(amounts[effectIndex]);
+                    effect->ChangeAmount(amounts[effectIndex], true);
         }
     }
 

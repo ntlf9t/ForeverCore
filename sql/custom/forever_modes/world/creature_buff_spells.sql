@@ -153,10 +153,46 @@ INSERT INTO hotfixes.spell_levels
 SELECT sid,0,0,0,0,1,sid,70938 FROM world.tmp_crb_spell;
 
 INSERT INTO hotfixes.hotfix_blob (TableHash,RecordId,locale,`Blob`,VerifiedBuild)
-SELECT 3776013982,sid,'enUS',CONCAT(CHAR(0),name,CHAR(0),name,CHAR(0)),70938
+SELECT 3776013982,sid,'enUS',CONCAT(CHAR(0),
+  CASE
+    WHEN sid BETWEEN 930001 AND 930007 THEN CONCAT('Damage dealt is increased by ',ABS(bp1 + 1),'%.')
+    WHEN sid BETWEEN 930008 AND 930013 THEN CONCAT('Attack speed is increased by ',bp1 + 1,'%.')
+    WHEN sid BETWEEN 930014 AND 930017 THEN CONCAT('All damage taken is reduced by ',ABS(bp1 + 1),'%.')
+    WHEN sid = 930018 THEN 'Physical damage taken is reduced by 50%.'
+    WHEN sid = 930019 THEN 'Holy damage taken is reduced by 50%.'
+    WHEN sid = 930020 THEN 'Fire damage taken is reduced by 50%.'
+    WHEN sid = 930021 THEN 'Nature damage taken is reduced by 50%.'
+    WHEN sid = 930022 THEN 'Frost damage taken is reduced by 50%.'
+    WHEN sid = 930023 THEN 'Shadow damage taken is reduced by 50%.'
+    WHEN sid = 930024 THEN 'Arcane damage taken is reduced by 50%.'
+    WHEN sid = 930025 THEN 'Damage dealt and attack speed are increased by 30%.'
+    WHEN sid = 930026 THEN 'Damage taken is reduced by 30% and damage dealt is increased by 20%.'
+    WHEN sid = 930027 THEN 'Damage dealt and attack speed are increased by 50%.'
+    WHEN sid = 930028 THEN 'Attack speed and movement speed are increased by 40%.'
+    WHEN sid = 930029 THEN 'Damage dealt is increased by 40% and damage taken is reduced by 20%.'
+    ELSE 'Treasure creature: increased loot and gold.'
+  END,CHAR(0),CHAR(0)),70938
 FROM world.tmp_crb_spell;
 INSERT INTO hotfixes.hotfix_blob (TableHash,RecordId,locale,`Blob`,VerifiedBuild)
-SELECT 3776013982,sid,'zhCN',CONCAT(CHAR(0),name,CHAR(0),name,CHAR(0)),70938
+SELECT 3776013982,sid,'zhCN',CONCAT(CHAR(0),
+  CASE
+    WHEN sid BETWEEN 930001 AND 930007 THEN CONCAT('造成的伤害提高 ',ABS(bp1 + 1),'%。')
+    WHEN sid BETWEEN 930008 AND 930013 THEN CONCAT('攻击速度提高 ',bp1 + 1,'%。')
+    WHEN sid BETWEEN 930014 AND 930017 THEN CONCAT('受到的所有伤害降低 ',ABS(bp1 + 1),'%。')
+    WHEN sid = 930018 THEN '受到的物理伤害降低 50%。'
+    WHEN sid = 930019 THEN '受到的神圣伤害降低 50%。'
+    WHEN sid = 930020 THEN '受到的火焰伤害降低 50%。'
+    WHEN sid = 930021 THEN '受到的自然伤害降低 50%。'
+    WHEN sid = 930022 THEN '受到的冰霜伤害降低 50%。'
+    WHEN sid = 930023 THEN '受到的暗影伤害降低 50%。'
+    WHEN sid = 930024 THEN '受到的奥术伤害降低 50%。'
+    WHEN sid = 930025 THEN '造成伤害和攻击速度提高 30%。'
+    WHEN sid = 930026 THEN '受到伤害降低 30%，造成伤害提高 20%。'
+    WHEN sid = 930027 THEN '造成伤害和攻击速度提高 50%。'
+    WHEN sid = 930028 THEN '攻击速度和移动速度提高 40%。'
+    WHEN sid = 930029 THEN '造成伤害提高 40%，受到伤害降低 20%。'
+    ELSE '宝藏怪物：掉落和金币提高。'
+  END,CHAR(0),CHAR(0)),70938
 FROM world.tmp_crb_spell;
 
 -- 第一个效果

@@ -101,11 +101,49 @@ INSERT INTO hotfixes.spell_levels
 SELECT ID,0,0,0,0,1,ID,70938 FROM hotfixes.spell_name WHERE ID BETWEEN 930001 AND 930030;
 
 INSERT INTO hotfixes.hotfix_blob (TableHash,RecordId,locale,`Blob`,VerifiedBuild)
-SELECT 3776013982,ID,'enUS',CONCAT(CHAR(0),Name,CHAR(0),Name,CHAR(0)),70938
-FROM hotfixes.spell_name WHERE ID BETWEEN 930001 AND 930030;
+SELECT 3776013982,n.ID,'enUS',CONCAT(CHAR(0),
+  CASE
+    WHEN n.ID BETWEEN 930001 AND 930007 THEN CONCAT('Damage dealt is increased by ',ABS(e.EffectBasePoints + 1),'%.')
+    WHEN n.ID BETWEEN 930008 AND 930013 THEN CONCAT('Attack speed is increased by ',e.EffectBasePoints + 1,'%.')
+    WHEN n.ID BETWEEN 930014 AND 930017 THEN CONCAT('All damage taken is reduced by ',ABS(e.EffectBasePoints + 1),'%.')
+    WHEN n.ID=930018 THEN 'Physical damage taken is reduced by 50%.'
+    WHEN n.ID=930019 THEN 'Holy damage taken is reduced by 50%.'
+    WHEN n.ID=930020 THEN 'Fire damage taken is reduced by 50%.'
+    WHEN n.ID=930021 THEN 'Nature damage taken is reduced by 50%.'
+    WHEN n.ID=930022 THEN 'Frost damage taken is reduced by 50%.'
+    WHEN n.ID=930023 THEN 'Shadow damage taken is reduced by 50%.'
+    WHEN n.ID=930024 THEN 'Arcane damage taken is reduced by 50%.'
+    WHEN n.ID=930025 THEN 'Damage dealt and attack speed are increased by 30%.'
+    WHEN n.ID=930026 THEN 'Damage taken is reduced by 30% and damage dealt is increased by 20%.'
+    WHEN n.ID=930027 THEN 'Damage dealt and attack speed are increased by 50%.'
+    WHEN n.ID=930028 THEN 'Attack speed and movement speed are increased by 40%.'
+    WHEN n.ID=930029 THEN 'Damage dealt is increased by 40% and damage taken is reduced by 20%.'
+    ELSE 'Treasure creature: increased loot and gold.'
+  END,CHAR(0),CHAR(0)),70938
+FROM hotfixes.spell_name n JOIN hotfixes.spell_effect e ON e.SpellID=n.ID AND e.EffectIndex=0
+WHERE n.ID BETWEEN 930001 AND 930030;
 INSERT INTO hotfixes.hotfix_blob (TableHash,RecordId,locale,`Blob`,VerifiedBuild)
-SELECT 3776013982,ID,'zhCN',CONCAT(CHAR(0),Name,CHAR(0),Name,CHAR(0)),70938
-FROM hotfixes.spell_name WHERE ID BETWEEN 930001 AND 930030;
+SELECT 3776013982,n.ID,'zhCN',CONCAT(CHAR(0),
+  CASE
+    WHEN n.ID BETWEEN 930001 AND 930007 THEN CONCAT('造成的伤害提高 ',ABS(e.EffectBasePoints + 1),'%。')
+    WHEN n.ID BETWEEN 930008 AND 930013 THEN CONCAT('攻击速度提高 ',e.EffectBasePoints + 1,'%。')
+    WHEN n.ID BETWEEN 930014 AND 930017 THEN CONCAT('受到的所有伤害降低 ',ABS(e.EffectBasePoints + 1),'%。')
+    WHEN n.ID=930018 THEN '受到的物理伤害降低 50%。'
+    WHEN n.ID=930019 THEN '受到的神圣伤害降低 50%。'
+    WHEN n.ID=930020 THEN '受到的火焰伤害降低 50%。'
+    WHEN n.ID=930021 THEN '受到的自然伤害降低 50%。'
+    WHEN n.ID=930022 THEN '受到的冰霜伤害降低 50%。'
+    WHEN n.ID=930023 THEN '受到的暗影伤害降低 50%。'
+    WHEN n.ID=930024 THEN '受到的奥术伤害降低 50%。'
+    WHEN n.ID=930025 THEN '造成伤害和攻击速度提高 30%。'
+    WHEN n.ID=930026 THEN '受到伤害降低 30%，造成伤害提高 20%。'
+    WHEN n.ID=930027 THEN '造成伤害和攻击速度提高 50%。'
+    WHEN n.ID=930028 THEN '攻击速度和移动速度提高 40%。'
+    WHEN n.ID=930029 THEN '造成伤害提高 40%，受到伤害降低 20%。'
+    ELSE '宝藏怪物：掉落和金币提高。'
+  END,CHAR(0),CHAR(0)),70938
+FROM hotfixes.spell_name n JOIN hotfixes.spell_effect e ON e.SpellID=n.ID AND e.EffectIndex=0
+WHERE n.ID BETWEEN 930001 AND 930030;
 
 SET @hid = (SELECT IFNULL(MAX(Id),0) FROM hotfixes.hotfix_data);
 INSERT INTO hotfixes.hotfix_data (Id,UniqueId,TableHash,RecordId,Status,VerifiedBuild)
