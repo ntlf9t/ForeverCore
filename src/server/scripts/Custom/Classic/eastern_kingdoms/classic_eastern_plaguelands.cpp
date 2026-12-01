@@ -17,8 +17,9 @@
 
 // Classic 1.60 port of VMaNGOS src/scripts/eastern_kingdoms/eastern_plaguelands/eastern_plaguelands.cpp (ScriptDev2 lineage, GPL-2)
 // Ported: npc_eris_havenfire (quest 7622 The Balance of Light) + npc_eris_havenfire_peasant (summoned-only, required by the
-// event), go_mark_of_detonation (quest 6041), npc_guard_didier, npc_caravan_mule.
-// Not ported (not requested): go_darrowshire_trigger, npc_joseph_redpath, npc_demetria.
+// event), go_darrowshire_trigger and npc_joseph_redpath (quest 5721), go_mark_of_detonation (quest 6041),
+// npc_guard_didier, npc_caravan_mule.
+// Not ported (not requested): npc_demetria.
 
 #include "ScriptMgr.h"
 #include "CreatureGroups.h"
@@ -41,6 +42,215 @@
 #include <list>
 #include <map>
 #include <vector>
+
+/*######
+## Quest 5721: The Battle of Darrowshire
+######*/
+
+enum BattleOfDarrowshire
+{
+    QUEST_BATTLE_OF_DARROWSHIRE     = 5721,
+
+    ITEM_RELIC_BUNDLE               = 15209,
+
+    GO_RELIC_BUNDLE                 = 177526,
+    GO_DARROWSHIRE_TOWN_SQUARE      = 177528,
+
+    NPC_JOSEPH_REDPATH              = 10936,
+    NPC_CAPTAIN_REDPATH             = 10937,
+    NPC_REDPATH_THE_CORRUPTED       = 10938,
+    NPC_DAVIL_LIGHTFIRE             = 10944,
+    NPC_HORGUS_THE_RAVAGER          = 10946,
+    NPC_DARROWSHIRE_BETRAYER        = 10947,
+    NPC_DARROWSHIRE_DEFENDER        = 10948,
+
+    EVENT_DARROWSHIRE_START_DELAY   = 1000,
+    EVENT_DARROWSHIRE_UPDATE_RATE   = 500
+};
+
+struct classic_go_darrowshire_trigger : public GameObjectAI
+{
+    enum Phase : uint8
+    {
+        PHASE_IDLE,
+        PHASE_BATTLE,
+        PHASE_CORRUPTED,
+        PHASE_COMPLETE,
+        PHASE_FAILED
+    };
+
+    classic_go_darrowshire_trigger(GameObject* go) : GameObjectAI(go)
+    {
+        _phase = PHASE_IDLE;
+        _updateTimer = EVENT_DARROWSHIRE_START_DELAY;
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (_phase == PHASE_COMPLETE || _phase == PHASE_FAILED)
+            return;
+
+        if (_updateTimer > diff)
+        {
+            _updateTimer -= diff;
+            return;
+        }
+
+        _updateTimer = EVENT_DARROWSHIRE_UPDATE_RATE;
+
+        if (_phase == PHASE_IDLE)
+        {
+            StartEvent();
+            return;
+        }
+
+        Creature* captain = ObjectAccessor::GetCreature(*me, _captain);
+        Creature* davil = ObjectAccessor::GetCreature(*me, _davil);
+
+        if (_phase == PHASE_BATTLE)
+        {
+            Creature* horgus = ObjectAccessor::GetCreature(*me, _horgus);
+            if (!horgus || !horgus->IsAlive())
+            {
+                if (!captain || !captain->IsAlive() || !davil || !davil->IsAlive())
+                {
+                    FailEvent();
+                    return;
+                }
+
+                StartCorruptedFight(*captain, *davil);
+                return;
+            }
+
+            if (!captain || !captain->IsAlive() || !davil || !davil->IsAlive())
+                FailEvent();
+            return;
+        }
+
+        Creature* corrupted = ObjectAccessor::GetCreature(*me, _corrupted);
+        if (corrupted && corrupted->IsAlive())
+            return;
+
+        if (!corrupted && _phase == PHASE_CORRUPTED)
+        {
+            FailEvent();
+            return;
+        }
+
+        if (TempSummon* joseph = me->SummonCreature(NPC_JOSEPH_REDPATH, me->GetPosition(),
+                TEMPSUMMON_TIMED_DESPAWN, 5min))
+        {
+            joseph->SetReactState(REACT_PASSIVE);
+            _phase = PHASE_COMPLETE;
+        }
+    }
+
+private:
+    Position Offset(float distance, float angle) const
+    {
+        Position position = me->GetPosition();
+        me->MovePosition(position, distance, angle);
+        return position;
+    }
+
+    Creature* Summon(uint32 entry, Position const& position)
+    {
+        return me->SummonCreature(entry, position, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 5min);
+    }
+
+    void StartEvent()
+    {
+        Player* player = ObjectAccessor::GetPlayer(*me, me->GetOwnerGUID());
+        if (!player || player->GetQuestStatus(QUEST_BATTLE_OF_DARROWSHIRE) != QUEST_STATUS_INCOMPLETE ||
+            !me->FindNearestGameObject(GO_DARROWSHIRE_TOWN_SQUARE, 25.0f))
+        {
+            FailEvent();
+            return;
+        }
+
+        Creature* captain = Summon(NPC_CAPTAIN_REDPATH, Offset(5.0f, float(M_PI)));
+        Creature* davil = Summon(NPC_DAVIL_LIGHTFIRE, Offset(7.0f, float(M_PI_2)));
+        Creature* horgus = Summon(NPC_HORGUS_THE_RAVAGER, Offset(16.0f, 0.0f));
+        if (!captain || !davil || !horgus)
+        {
+            FailEvent();
+            return;
+        }
+
+        _captain = captain->GetGUID();
+        _davil = davil->GetGUID();
+        _horgus = horgus->GetGUID();
+
+        for (uint8 i = 0; i < 5; ++i)
+        {
+            float const angle = float(i) * float(M_PI) * 2.0f / 5.0f;
+            Creature* defender = Summon(NPC_DARROWSHIRE_DEFENDER, Offset(11.0f, angle));
+            Creature* betrayer = Summon(NPC_DARROWSHIRE_BETRAYER, Offset(15.0f, angle + 0.25f));
+            if (defender && betrayer)
+            {
+                defender->AI()->AttackStart(betrayer);
+                betrayer->AI()->AttackStart(defender);
+            }
+        }
+
+        davil->AI()->AttackStart(horgus);
+        captain->AI()->AttackStart(horgus);
+        horgus->AI()->AttackStart(davil);
+        _phase = PHASE_BATTLE;
+    }
+
+    void StartCorruptedFight(Creature& captain, Creature& davil)
+    {
+        Position position = captain.GetPosition();
+        captain.DespawnOrUnsummon(1s);
+
+        Creature* corrupted = Summon(NPC_REDPATH_THE_CORRUPTED, position);
+        if (!corrupted)
+        {
+            FailEvent();
+            return;
+        }
+
+        _corrupted = corrupted->GetGUID();
+        corrupted->AI()->AttackStart(&davil);
+        davil.AI()->AttackStart(corrupted);
+        _phase = PHASE_CORRUPTED;
+    }
+
+    void FailEvent()
+    {
+        if (Player* player = ObjectAccessor::GetPlayer(*me, me->GetOwnerGUID()))
+            if (player->GetQuestStatus(QUEST_BATTLE_OF_DARROWSHIRE) == QUEST_STATUS_INCOMPLETE &&
+                !player->HasItemCount(ITEM_RELIC_BUNDLE))
+                player->AddItem(ITEM_RELIC_BUNDLE, 1);
+
+        _phase = PHASE_FAILED;
+        me->DespawnOrUnsummon(3s);
+    }
+
+    Phase _phase;
+    uint32 _updateTimer;
+    ObjectGuid _captain;
+    ObjectGuid _davil;
+    ObjectGuid _horgus;
+    ObjectGuid _corrupted;
+};
+
+struct classic_npc_joseph_redpath : public ScriptedAI
+{
+    classic_npc_joseph_redpath(Creature* creature) : ScriptedAI(creature) { }
+
+    bool OnGossipHello(Player* player) override
+    {
+        if (player && player->GetQuestStatus(QUEST_BATTLE_OF_DARROWSHIRE) == QUEST_STATUS_INCOMPLETE)
+        {
+            player->KilledMonsterCredit(NPC_JOSEPH_REDPATH, me->GetGUID());
+            me->DespawnOrUnsummon(10s);
+        }
+
+        return false;
+    }
+};
 
 /*######
 ## npc_eris_havenfire
@@ -978,6 +1188,8 @@ struct classic_npc_caravan_mule : public ClassicCaravanPassiveAI
 
 void AddSC_classic_eastern_plaguelands()
 {
+    RegisterGameObjectAI(classic_go_darrowshire_trigger);
+    RegisterCreatureAI(classic_npc_joseph_redpath);
     RegisterCreatureAI(classic_npc_eris_havenfire);
     RegisterCreatureAI(classic_npc_eris_havenfire_peasant);
     RegisterGameObjectAI(classic_go_mark_of_detonation);
