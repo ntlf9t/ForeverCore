@@ -2100,6 +2100,8 @@ class classic_spell_hun_summon_hawk_missile : public SpellScript
     }
 };
 
+static void AssignSummonedHawkTarget(Creature* hawk, Unit* target);
+
 class classic_spell_hun_summon_hawk_assault : public SpellScript
 {
     void HandleAfterCast()
@@ -2118,10 +2120,10 @@ class classic_spell_hun_summon_hawk_assault : public SpellScript
         for (Creature* hawk : hawks)
         {
             TempSummon* summon = hawk->ToTempSummon();
-            if (!summon || summon->GetSummonerGUID() != hunter->GetGUID() || hawk->IsInCombat() || !hawk->IsAIEnabled())
+            if (!summon || summon->GetSummonerGUID() != hunter->GetGUID() || !hawk->IsAIEnabled())
                 continue;
 
-            hawk->AI()->AttackStart(target);
+            AssignSummonedHawkTarget(hawk, target);
         }
     }
 
@@ -2152,6 +2154,14 @@ struct classic_npc_hun_summoned_hawk : public ScriptedAI
     {
         Player* hunter = summoner ? summoner->ToPlayer() : nullptr;
         Unit* target = hunter ? hunter->GetSelectedUnit() : nullptr;
+        if (!IsGoodTarget(target) && hunter)
+            target = hunter->GetVictim();
+
+        AssignTarget(target);
+    }
+
+    void AssignTarget(Unit* target)
+    {
         if (!IsGoodTarget(target))
             return;
 
@@ -2183,7 +2193,9 @@ struct classic_npc_hun_summoned_hawk : public ScriptedAI
         if (next)
         {
             if (next != victim)
-                AttackStart(next); // melee swings run in Creature::Update
+                AssignTarget(next);
+            else if (!me->HasUnitState(UNIT_STATE_CHASE) && !me->IsWithinMeleeRange(next))
+                me->StartDefaultCombatMovement(next);
         }
         else if (victim || me->IsEngaged())
             EnterEvadeMode(EvadeReason::NoHostiles); // follows the hunter again
@@ -2206,6 +2218,14 @@ private:
 
     ObjectGuid _summonTarget;
 };
+
+static void AssignSummonedHawkTarget(Creature* hawk, Unit* target)
+{
+    if (auto* hawkAI = dynamic_cast<classic_npc_hun_summoned_hawk*>(hawk->AI()))
+        hawkAI->AssignTarget(target);
+    else
+        hawk->AI()->AttackStart(target);
+}
 
 // 2641 - Dismiss Pet: "Summoned Hawks are now dismissed when the Dismiss Pet spell is completed" (WoW Forever 71139, Nov 25). Nothing linked
 // the hawks to the spell. They are the hunter's guardians (owner) or, when summoned as plain temporary summons, the hunter's summons.
