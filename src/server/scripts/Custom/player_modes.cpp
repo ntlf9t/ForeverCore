@@ -186,6 +186,9 @@ public:
             PlayerMode::Save(player);
         }
 
+        if (PlayerMode::IsLone(player))
+            PlayerMode::ApplyPhasing(player);
+
         SendModeBuffData(player);
     }
 

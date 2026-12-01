@@ -274,6 +274,11 @@ void PhasingHandler::ResetPhaseShift(WorldObject* object)
 
 void PhasingHandler::SetExclusivePhase(WorldObject* object, uint32 phaseId, bool updateVisibility)
 {
+    PhaseShift const& current = object->GetPhaseShift();
+    if (current.HasPhase(phaseId) && current.GetPhases().size() == 1
+        && (!IsPersonalPhase(phaseId) || current.GetPersonalGuid() == object->GetGUID()))
+        return;
+
     ControlledUnitVisitor visitor(object);
     object->GetPhaseShift().ClearPhases();
     object->GetSuppressedPhaseShift().ClearPhases();
@@ -283,7 +288,8 @@ void PhasingHandler::SetExclusivePhase(WorldObject* object, uint32 phaseId, bool
 
     if (Unit* unit = object->ToUnit())
     {
-        unit->OnPhaseChange();
+        if (changed)
+            unit->OnPhaseChange();
         visitor.VisitControlledOf(unit, [&](Unit* controlled)
         {
             controlled->GetPhaseShift().ClearPhases();

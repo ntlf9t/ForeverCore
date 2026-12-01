@@ -16,6 +16,7 @@
  */
 
 #include "Object.h"
+#include "AreaTrigger.h"
 #include "BattlefieldMgr.h"
 #include "CellImpl.h"
 #include "CinematicMgr.h"
@@ -857,22 +858,43 @@ bool WorldObject::CanSeeOrDetect(WorldObject const* obj, CanSeeOrDetectExtraArgs
     if (this == obj)
         return true;
 
-    Player const* viewer = ToPlayer();
-    Player const* target = obj->ToPlayer();
-    bool const loneViewer = viewer && PlayerMode::IsLone(const_cast<Player*>(viewer));
-    bool const loneTarget = target && PlayerMode::IsLone(const_cast<Player*>(target));
-    if ((viewer && viewer->GetSession() && viewer->GetSession()->IsBot() && loneTarget)
-        || (target && target->GetSession() && target->GetSession()->IsBot() && loneViewer))
+    Player const* viewerOwner = GetCharmerOrOwnerPlayerOrPlayerItself();
+    Player const* targetOwner = obj->GetCharmerOrOwnerPlayerOrPlayerItself();
+    bool const loneViewer = viewerOwner && PlayerMode::IsLone(const_cast<Player*>(viewerOwner));
+    bool const loneTarget = targetOwner && PlayerMode::IsLone(const_cast<Player*>(targetOwner));
+    bool const botViewer = viewerOwner && viewerOwner->GetSession() && viewerOwner->GetSession()->IsBot();
+    bool const botTarget = targetOwner && targetOwner->GetSession() && targetOwner->GetSession()->IsBot();
+    if ((botViewer && loneTarget) || (botTarget && loneViewer)
+        || (viewerOwner && targetOwner && loneViewer != loneTarget))
         return false;
 
+    Player const* viewer = ToPlayer();
+
     // death recap: the viewer sees the replay actors (private to them), not the live units standing there now
-    if (Player const* viewer = ToPlayer(); viewer && viewer->IsWatchingDeathRecap() && obj->IsUnit() && !obj->IsPrivateObject())
+    if (viewer && viewer->IsWatchingDeathRecap() && obj->IsUnit() && !obj->IsPrivateObject())
         return false;
 
     // GM 模式：无视孤勇位面的相位隔离，GM 可以看到孤勇玩家及其个人位面中的对象
     bool ignorePhaseShift = args.IgnorePhaseShift;
     if (!ignorePhaseShift && viewer && viewer->IsGameMaster() && obj->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
         ignorePhaseShift = true;
+
+    // 地图内/副本入口退出的静态传送区域属于跨位面基础设施。
+    // 只绕过传送型 AreaTrigger，不开放普通玩家、怪物或宠物。
+    if (!ignorePhaseShift)
+    {
+        if (AreaTrigger const* areaTrigger = obj->ToAreaTrigger())
+        {
+            if (AreaTriggerTemplate const* areaTriggerTemplate = areaTrigger->GetTemplate())
+            {
+                ignorePhaseShift = std::ranges::any_of(areaTriggerTemplate->Actions,
+                    [](AreaTriggerAction const& action)
+                    {
+                        return action.ActionType == AREATRIGGER_ACTION_TELEPORT;
+                    });
+            }
+        }
+    }
 
     if (obj->IsNeverVisibleFor(this, args.ImplicitDetection) || CanNeverSee(obj, ignorePhaseShift))
         return false;
