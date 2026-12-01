@@ -869,7 +869,12 @@ bool WorldObject::CanSeeOrDetect(WorldObject const* obj, CanSeeOrDetectExtraArgs
     if (Player const* viewer = ToPlayer(); viewer && viewer->IsWatchingDeathRecap() && obj->IsUnit() && !obj->IsPrivateObject())
         return false;
 
-    if (obj->IsNeverVisibleFor(this, args.ImplicitDetection) || CanNeverSee(obj, args.IgnorePhaseShift))
+    // GM 模式：无视孤勇位面的相位隔离，GM 可以看到孤勇玩家及其个人位面中的对象
+    bool ignorePhaseShift = args.IgnorePhaseShift;
+    if (!ignorePhaseShift && viewer && viewer->IsGameMaster() && obj->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
+        ignorePhaseShift = true;
+
+    if (obj->IsNeverVisibleFor(this, args.ImplicitDetection) || CanNeverSee(obj, ignorePhaseShift))
         return false;
 
     if (obj->IsAlwaysVisibleFor(this) || CanAlwaysSee(obj))
