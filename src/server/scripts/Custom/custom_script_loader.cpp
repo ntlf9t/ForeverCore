@@ -34,11 +34,11 @@ void AddCustomScripts()
 {
     AddClassicScripts();
     AddStarterGuildScripts();
+    AddSC_player_modes();
     AddSC_horadric_cube();
     AddSC_rune_system();
     AddSC_reroll_addon();
     AddSC_creature_random_buff();
-    AddSC_player_modes();
     AddSC_congrats_on_level();
     AddSC_portable_services();
     AddSC_stock_market();

@@ -2076,7 +2076,7 @@ void GameObject::SaveToDB(uint32 mapid, std::vector<Difficulty> const& spawnDiff
     WorldDatabase.CommitTransaction(trans);
 }
 
-bool GameObject::LoadFromDB(ObjectGuid::LowType spawnId, Map* map, bool addToMap, bool)
+bool GameObject::LoadFromDB(ObjectGuid::LowType spawnId, Map* map, bool addToMap, bool allowDuplicate)
 {
     GameObjectData const* data = sObjectMgr->GetGameObjectData(spawnId);
     if (!data)
@@ -2122,7 +2122,7 @@ bool GameObject::LoadFromDB(ObjectGuid::LowType spawnId, Map* map, bool addToMap
         else
         {
             m_respawnDelayTime = data->spawntimesecs;
-            m_respawnTime = GetMap()->GetGORespawnTime(m_spawnId);
+            m_respawnTime = allowDuplicate ? 0 : GetMap()->GetGORespawnTime(m_spawnId);
 
             // ready to respawn
             if (m_respawnTime && m_respawnTime <= GameTime::GetGameTime())
@@ -2260,6 +2260,9 @@ bool GameObject::IsDestructibleBuilding() const
 
 void GameObject::SaveRespawnTime(uint32 forceDelay)
 {
+    if (GetPhaseShift().HasPersonalPhase())
+        return;
+
     if (m_goData && (forceDelay || m_respawnTime > GameTime::GetGameTime()) && m_spawnedByDefault)
     {
         if (m_respawnCompatibilityMode)

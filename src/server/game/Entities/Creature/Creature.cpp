@@ -2042,7 +2042,7 @@ bool Creature::LoadFromDB(ObjectGuid::LowType spawnId, Map* map, bool addToMap, 
 
     m_deathState = ALIVE;
 
-    m_respawnTime = GetMap()->GetCreatureRespawnTime(m_spawnId);
+    m_respawnTime = allowDuplicate ? 0 : GetMap()->GetCreatureRespawnTime(m_spawnId);
 
     if (!m_respawnTime && !map->IsSpawnGroupActive(data->spawnGroupData->groupId))
     {
@@ -2870,7 +2870,8 @@ bool Creature::_IsTargetAcceptable(Unit const* target) const
 
 void Creature::SaveRespawnTime(uint32 forceDelay)
 {
-    if (IsSummon() || !m_spawnId || (m_creatureData && !m_creatureData->dbData))
+    if (IsSummon() || !m_spawnId || GetPhaseShift().HasPersonalPhase()
+        || (m_creatureData && !m_creatureData->dbData))
         return;
 
     if (m_respawnCompatibilityMode)

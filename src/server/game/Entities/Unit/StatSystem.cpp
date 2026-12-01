@@ -19,6 +19,7 @@
 #include "DB2Stores.h"
 #include "Item.h"
 #include "Player.h"
+#include "PlayerMode.h"
 #include "ClassicManaRegen.h"
 #include "Spell.h"
 #include "ClassicSpellValue.h"
@@ -1632,7 +1633,8 @@ void Guardian::UpdateAttackPowerAndDamage(bool ranged)
     {
         if (IsHunterPet())                      // Classic 1.60 (vanilla): hunter pets get nothing from their owner's attack power
         {
-            bonusAP = owner->GetTotalAttackPowerValue(BASE_ATTACK);
+            if (PlayerMode::IsLone(owner))
+                bonusAP = owner->GetTotalAttackPowerValue(BASE_ATTACK);
         }
         else if (IsPetGhoul()) //ghouls benefit from deathknight's attack power (may be summon pet or not)
         {
@@ -1649,7 +1651,7 @@ void Guardian::UpdateAttackPowerAndDamage(bool ranged)
         // 416189 Warlock Pet Scaling (classic_warlock_pet_scaling.cpp), not here
         else if (IsPet())
         {
-            if (owner->GetClass() == CLASS_WARLOCK)
+            if (owner->GetClass() == CLASS_WARLOCK && PlayerMode::IsLone(owner))
                 bonusAP = owner->GetTotalAttackPowerValue(BASE_ATTACK);
         }
         //water elementals benefit from mage's frost damage

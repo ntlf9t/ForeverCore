@@ -12,6 +12,7 @@
 #include "Chat.h"
 #include "DatabaseEnv.h"
 #include "Player.h"
+#include "PlayerMode.h"
 #include "Random.h"
 #include "ScriptMgr.h"
 #include "World.h"
@@ -503,7 +504,7 @@ public:
     void OnAddonMessageSent(Player* player, uint32 /*type*/, std::string const& prefix,
         std::string const& text, Player* /*receiver*/) override
     {
-        if (!player || prefix != "WX" || text.rfind("STOCK|", 0) != 0)
+        if (!player || prefix != "WX" || text.rfind("STOCK|", 0) != 0 || !PlayerMode::IsLone(player))
             return;
 
         std::vector<std::string> parts = Split(text, '|');

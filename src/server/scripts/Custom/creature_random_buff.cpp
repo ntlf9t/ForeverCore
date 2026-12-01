@@ -12,6 +12,8 @@
 #include "Item.h"
 #include "Map.h"
 #include "Player.h"
+#include "PlayerMode.h"
+#include "RuneDrop.h"
 #include "RBAC.h"
 #include "ScriptMgr.h"
 #include "SpellAuras.h"
@@ -109,6 +111,12 @@ namespace
         Player* player = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
         if (!player)
             return false;
+        if (!PlayerMode::IsLone(player))
+        {
+            handler->SendSysMessage("蓝蛋测试仅能在孤勇位面使用。");
+            handler->SetSentErrorMessage(true);
+            return false;
+        }
 
         Creature* target = player->GetSelectedUnit() ? player->GetSelectedUnit()->ToCreature() : nullptr;
         if (!target || !target->IsAlive())
@@ -138,6 +146,14 @@ namespace
 
     bool HandleDungeonCommand(ChatHandler* handler, Optional<std::string> mode, Optional<uint32> spellId)
     {
+        Player* player = handler->GetSession() ? handler->GetSession()->GetPlayer() : nullptr;
+        if (!player || !PlayerMode::IsLone(player))
+        {
+            handler->SendSysMessage("怪物随机词缀仅在孤勇位面生效。");
+            handler->SetSentErrorMessage(true);
+            return false;
+        }
+
         if (!mode)
         {
             uint8 difficulty = CreatureRandomBuff::GetDungeonDifficulty();
@@ -227,6 +243,11 @@ public:
     {
         if (!player || !item)
             return false;
+        if (!PlayerMode::IsLone(player))
+        {
+            ChatHandler(player->GetSession()).SendSysMessage("污染卷轴仅在孤勇位面生效。");
+            return false;
+        }
 
         Unit* unit = targets.GetUnitTarget();
         if (!unit)
@@ -304,6 +325,8 @@ public:
         if (!killed || !killer)
             return;
 
+        RuneDrop::OnCreatureKilled(killed, killer);
+
         CreatureRandomBuff::Info info;
         if (!CreatureRandomBuff::GetInfo(killed->GetGUID(), info) || !info.count)
             return;
@@ -315,6 +338,15 @@ public:
 
         if (info.treasure)
             ChatHandler(killer->GetSession()).PSendSysMessage("|cffffd700宝藏怪物！|r 掉落与金币 ×10");
+    }
+
+    void OnLootItem(Player* player, Item* item) override
+    {
+        if (player && item && item->GetEntry() == 9902010 && !PlayerMode::IsLone(player))
+        {
+            player->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
+            ChatHandler(player->GetSession()).SendSysMessage("污染卷轴只能在孤勇位面使用，已自动回收。");
+        }
     }
 };
 

@@ -356,12 +356,6 @@ void WorldSession::HandleAuctionListOwnedItems(WorldPackets::AuctionHouse::Aucti
 // this function is called when client bids or buys out auction
 void WorldSession::HandleAuctionPlaceBid(WorldPackets::AuctionHouse::AuctionPlaceBid& placeBid)
 {
-    if (PlayerMode::IsLone(_player))
-    {
-        SendNotification("孤勇模式不能使用拍卖行。");
-        return;
-    }
-
     AuctionThrottleResult throttle = sAuctionMgr->CheckThrottle(_player, placeBid.TaintedBy.has_value(), AuctionCommand::PlaceBid);
     if (throttle.Throttled)
         return;
@@ -622,6 +616,12 @@ void WorldSession::SendAuctionFavoriteList()
 
 void WorldSession::HandleAuctionSellCommodity(WorldPackets::AuctionHouse::AuctionSellCommodity& sellCommodity)
 {
+    if (PlayerMode::IsLone(_player))
+    {
+        SendNotification("孤勇模式只能购买，不能寄售。");
+        return;
+    }
+
     AuctionThrottleResult throttle = sAuctionMgr->CheckThrottle(_player, sellCommodity.TaintedBy.has_value(), AuctionCommand::SellItem);
     if (throttle.Throttled)
         return;
@@ -830,7 +830,7 @@ void WorldSession::HandleAuctionSellItem(WorldPackets::AuctionHouse::AuctionSell
 {
     if (PlayerMode::IsLone(_player))
     {
-        SendNotification("孤勇模式不能使用拍卖行。");
+        SendNotification("孤勇模式只能购买，不能寄售。");
         return;
     }
 

@@ -5,6 +5,7 @@
 #include "Log.h"
 #include "Map.h"
 #include "Player.h"
+#include "PlayerMode.h"
 #include "Random.h"
 #include "SpellAuras.h"
 #include "SpellAuraEffects.h"
@@ -52,6 +53,8 @@ namespace
     bool CanHaveBuffs(Creature* creature)
     {
         if (!creature->IsAlive())
+            return false;
+        if (!creature->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
             return false;
 
         // 宠物 / 召唤物 / 图腾 / 触发器 / 小动物不参与

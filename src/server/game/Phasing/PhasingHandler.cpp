@@ -259,6 +259,16 @@ void PhasingHandler::ResetPhaseShift(WorldObject* object)
 {
     object->GetPhaseShift().Clear();
     object->GetSuppressedPhaseShift().Clear();
+
+    if (Unit* unit = object->ToUnit())
+    {
+        ControlledUnitVisitor visitor(unit);
+        visitor.VisitControlledOf(unit, [](Unit* controlled)
+        {
+            controlled->GetPhaseShift().Clear();
+            controlled->GetSuppressedPhaseShift().Clear();
+        });
+    }
 }
 
 void PhasingHandler::InheritPhaseShift(WorldObject* target, WorldObject const* source)

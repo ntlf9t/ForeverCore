@@ -28,6 +28,7 @@
 #include "Log.h"
 #include "ObjectMgr.h"
 #include "PhasingHandler.h"
+#include "PlayerMode.h"
 #include "SceneObject.h"
 
 void ObjectGridEvacuator::Visit(CreatureMapType &m)
@@ -80,7 +81,7 @@ void LoadHelper(GridGuidSet const& guid_set, uint32& count, Map* map, uint32 pha
     {
         // Don't spawn at all if there's a respawn timer
         ObjectGuid::LowType guid = *i_guid;
-        if (!map->ShouldBeSpawnedOnGridLoad<T>(guid))
+        if (!phaseOwner && !map->ShouldBeSpawnedOnGridLoad<T>(guid))
             continue;
 
         T* obj = new T;
@@ -93,6 +94,7 @@ void LoadHelper(GridGuidSet const& guid_set, uint32& count, Map* map, uint32 pha
 
         if (phaseOwner)
         {
+            PhasingHandler::InitDbPhaseShift(obj->GetPhaseShift(), 0, uint16(phaseId), 0);
             PhasingHandler::InitDbPersonalOwnership(obj->GetPhaseShift(), *phaseOwner);
             map->GetMultiPersonalPhaseTracker().RegisterTrackedObject(phaseId, *phaseOwner, obj);
         }
@@ -131,6 +133,15 @@ void PersonalPhaseGridLoader::Load(uint32 phaseId)
     {
         LoadHelper<GameObject>(grid_guids->gameobjects, i_gameObjects, i_map, phaseId, _phaseOwner);
         LoadHelper<Creature>(grid_guids->creatures, i_creatures, i_map, phaseId, _phaseOwner);
+    }
+
+    if (phaseId == PlayerMode::LonePhaseId)
+    {
+        if (GridObjectGuids const* grid_guids = sObjectMgr->GetGridObjectGuids(i_map->GetId(), i_map->GetDifficultyID(), i_grid.GetGridId()))
+        {
+            LoadHelper<GameObject>(grid_guids->gameobjects, i_gameObjects, i_map, phaseId, _phaseOwner);
+            LoadHelper<Creature>(grid_guids->creatures, i_creatures, i_map, phaseId, _phaseOwner);
+        }
     }
 }
 

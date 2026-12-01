@@ -9,6 +9,7 @@
 #include "Item.h"
 #include "ItemScoreAffix.h"
 #include "Player.h"
+#include "PlayerMode.h"
 #include "ScriptMgr.h"
 #include "ScriptedGossip.h"
 
@@ -42,6 +43,12 @@ public:
 
     bool OnUse(Player* player, Item* item, SpellCastTargets const& /*targets*/, ObjectGuid /*castId*/) override
     {
+        if (!PlayerMode::IsLone(player))
+        {
+            ChatHandler(player->GetSession()).SendSysMessage("符文功能仅在孤勇位面生效。");
+            return true;
+        }
+
         // 第一期只有四种重置符文，等概率
         static uint32 const runes[] = { ITEM_RUNE_GREEN, ITEM_RUNE_BLUE, ITEM_RUNE_PURPLE, ITEM_RUNE_ORANGE };
         uint32 runeId = runes[urand(0, 3)];
@@ -69,6 +76,12 @@ public:
 
     bool OnUse(Player* player, Item* item, SpellCastTargets const& targets, ObjectGuid /*castId*/) override
     {
+        if (!PlayerMode::IsLone(player))
+        {
+            ChatHandler(player->GetSession()).SendSysMessage("符文功能仅在孤勇位面生效。");
+            return true;
+        }
+
         ObjectGuid itemGuid = targets.GetItemTargetGUID();
         Item* target = targets.GetItemTarget();
         TC_LOG_INFO("server.loading", ">> RUNE use item={} guid={} targetEntry={}", item->GetEntry(), itemGuid.ToString(),
@@ -111,6 +124,12 @@ public:
 
     bool OnUse(Player* player, Item* item, SpellCastTargets const& targets, ObjectGuid /*castId*/) override
     {
+        if (!PlayerMode::IsLone(player))
+        {
+            ChatHandler(player->GetSession()).SendSysMessage("符文功能仅在孤勇位面生效。");
+            return true;
+        }
+
         ObjectGuid itemGuid = targets.GetItemTargetGUID();
         Item* target = targets.GetItemTarget();
         if (!itemGuid.IsEmpty())

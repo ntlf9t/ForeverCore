@@ -189,6 +189,16 @@ public:
         SendModeBuffData(player);
     }
 
+    void OnMapChanged(Player* player) override
+    {
+        PlayerMode::ApplyPhasing(player);
+    }
+
+    void OnUpdateZone(Player* player, uint32 /*newZone*/, uint32 /*newArea*/) override
+    {
+        PlayerMode::ApplyPhasing(player);
+    }
+
     void OnAddonMessageSent(Player* player, uint32 /*type*/, std::string const& prefix,
         std::string const& text, Player* /*receiver*/) override
     {

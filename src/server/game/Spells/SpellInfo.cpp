@@ -31,6 +31,7 @@
 #include "ObjectAccessor.h"
 #include "Pet.h"
 #include "Player.h"
+#include "PlayerMode.h"
 #include "Random.h"
 #include "ClassicRounding.h"
 #include "Spell.h"
@@ -4380,7 +4381,8 @@ uint32 SpellInfo::CalcCastTime(Spell* spell /*= nullptr*/) const
         castTime += 500;
 
     // 采集 / 制造专业：读条统一压到 0.5 秒
-    if (castTime > 500)
+    Player* casterPlayer = spell ? spell->GetCaster()->ToPlayer() : nullptr;
+    if (castTime > 500 && casterPlayer && PlayerMode::IsLone(casterPlayer))
     {
         static constexpr uint32 professionSkills[] =
         {

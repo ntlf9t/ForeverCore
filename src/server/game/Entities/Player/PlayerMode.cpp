@@ -5,8 +5,10 @@
 #include "DB2Stores.h"
 #include "DatabaseEnv.h"
 #include "Item.h"
+#include "ItemScoreAffix.h"
 #include "Guild.h"
 #include "Log.h"
+#include "PhasingHandler.h"
 #include "Player.h"
 #include "Random.h"
 #include "SpellAuraEffects.h"
@@ -160,6 +162,23 @@ namespace PlayerMode
             if (Aura* aura = player->AddAura(SPELL_LONE_HEALTH, player))
                 if (AuraEffect* effect = aura->GetEffect(EFFECT_0))
                     effect->ChangeAmount(double(data.loneHealth));
+    }
+
+    void ApplyPhasing(Player* player)
+    {
+        if (!player || !player->IsInWorld())
+            return;
+
+        PhasingHandler::ResetPhaseShift(player);
+        if (IsLone(player))
+        {
+            PhasingHandler::AddPhase(player, LonePhaseId, true);
+            return;
+        }
+
+        PhasingHandler::OnMapChange(player);
+        PhasingHandler::OnAreaChange(player);
+        PhasingHandler::OnConditionChange(player);
     }
 
     void SyncTalentPoints(Player* player)
@@ -335,6 +354,7 @@ namespace PlayerMode
         }
 
         ApplyAuras(player);
+        ApplyPhasing(player);
         SyncTalentPoints(player);
     }
 
@@ -391,6 +411,18 @@ namespace PlayerMode
     bool IsLone(Player* player)
     {
         return Get(player).lone;
+    }
+
+    bool IsLoneCharacter(ObjectGuid const& guid)
+    {
+        if (guid.IsEmpty())
+            return false;
+
+        if (QueryResult result = CharacterDatabase.Query(
+                ("SELECT lone FROM character_modes WHERE guid = " + std::to_string(guid.GetCounter())).c_str()))
+            return result->Fetch()[0].GetBool();
+
+        return false;
     }
 
     bool IsRebirthActive(Player* player)
@@ -460,6 +492,7 @@ namespace PlayerMode
 
         Save(player);
         ApplyAuras(player);
+        ApplyPhasing(player);
         return true;
     }
 
@@ -509,6 +542,8 @@ namespace PlayerMode
 
         Save(player);
         ApplyAuras(player);
+        ApplyPhasing(player);
+        ItemScoreAffix::MigrateAll(player);
         reason = "已退出孤勇模式：可以组队和交易，永久保留孤勇增伤 +30%、孤勇生命 +30%，之后重生不再增加。";
         return true;
     }

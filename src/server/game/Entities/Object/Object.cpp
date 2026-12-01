@@ -37,6 +37,7 @@
 #include "OutdoorPvPMgr.h"
 #include "PathGenerator.h"
 #include "PhasingHandler.h"
+#include "PlayerMode.h"
 #include "Player.h"
 #include "ReputationMgr.h"
 #include "SmoothPhasing.h"
@@ -852,6 +853,14 @@ bool WorldObject::CanSeeOrDetect(WorldObject const* obj, CanSeeOrDetectExtraArgs
 {
     if (this == obj)
         return true;
+
+    Player const* viewer = ToPlayer();
+    Player const* target = obj->ToPlayer();
+    bool const loneViewer = viewer && PlayerMode::IsLone(const_cast<Player*>(viewer));
+    bool const loneTarget = target && PlayerMode::IsLone(const_cast<Player*>(target));
+    if ((viewer && viewer->GetSession() && viewer->GetSession()->IsBot() && loneTarget)
+        || (target && target->GetSession() && target->GetSession()->IsBot() && loneViewer))
+        return false;
 
     // death recap: the viewer sees the replay actors (private to them), not the live units standing there now
     if (Player const* viewer = ToPlayer(); viewer && viewer->IsWatchingDeathRecap() && obj->IsUnit() && !obj->IsPrivateObject())

@@ -10,6 +10,7 @@
 #include "Creature.h"
 #include "Chat.h"
 #include "Player.h"
+#include "PlayerMode.h"
 #include "Random.h"
 #include "ScriptMgr.h"
 #include "TemporarySummon.h"
@@ -248,7 +249,7 @@ public:
     void OnAddonMessageSent(Player* player, uint32 /*type*/, std::string const& prefix,
         std::string const& text, Player* /*receiver*/) override
     {
-        if (!player || prefix != "WX")
+        if (!player || prefix != "WX" || !PlayerMode::IsLone(player))
             return;
 
         if (text == "SHOP")

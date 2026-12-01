@@ -19,6 +19,8 @@ class Player;
 
 namespace PlayerMode
 {
+    constexpr uint32 LonePhaseId = 65000;
+
     struct Data
     {
         bool chosen = false;        // 是否已选择过模式
@@ -42,8 +44,10 @@ namespace PlayerMode
 
     // 登录 / 选择孤勇 / 重生奖励变化后调用：挂上或刷新孤勇 Buff
     void ApplyAuras(Player* player);
+    void ApplyPhasing(Player* player);
 
     bool IsLone(Player* player);
+    bool IsLoneCharacter(ObjectGuid const& guid);
     bool IsRebirthActive(Player* player);
 
     // 60 级前死亡无法复活（孤勇 / 重生流程中）

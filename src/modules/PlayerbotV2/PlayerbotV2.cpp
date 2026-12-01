@@ -123,6 +123,7 @@
 #include "Fleet/BotComposition.h"
 #include "Combat/ApRegistry.h"
 #include "Player.h"
+#include "PlayerMode.h"
 #include "Spell.h"
 #include "Map.h"
 #include "ObjectAccessor.h"
@@ -4878,6 +4879,9 @@ void Module::OnHumanArenaQueue(Player* player, BattlegroundTemplate const* tmpl,
 
 bool Module::AskArenaOpponents(Player* player, BattlegroundTemplate const* tmpl, uint8 bracket, uint32 asks)
 {
+    if (PlayerMode::IsLone(player))
+        return false;
+
     if (tmpl->MapIDs.empty())
         return false;
 
@@ -4962,6 +4966,9 @@ void Module::RecheckArenaWaits(uint32 now_ms)
 
 void Module::OnPlayerJoinedBgQueue(Player* player, uint32 bg_type_id, uint8 bracket)
 {
+    if (PlayerMode::IsLone(player))
+        return;
+
     if (!initialized_ || !player) return;
     // SOLO bots ignore (they're queued by Filler intent emit, not by core
     // path — re-firing the fill for each would recurse). A bot GROUP LEADER

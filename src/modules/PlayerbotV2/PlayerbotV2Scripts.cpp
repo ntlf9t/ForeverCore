@@ -21,6 +21,7 @@
 #include "PathGenerator.h"
 #include "Random.h"
 #include "Player.h"
+#include "PlayerMode.h"
 #include "PlayerbotMovement.h"
 #include "Api/BotSwim.h"
 #include "ScriptMgr.h"
@@ -219,6 +220,13 @@ public:
 
     void OnLogin(Player* player, bool /*firstLogin*/) override
     {
+        if (player && player->GetSession() && player->GetSession()->IsBot()
+            && player->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
+        {
+            player->GetSession()->LogoutPlayer(true);
+            return;
+        }
+
         if (player->GetSession() && player->GetSession()->IsBot())
         {
             // A bot has no client to choose its ammo: it takes a stack that is drawn with a model, not the generic white box.

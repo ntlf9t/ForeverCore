@@ -15,6 +15,7 @@
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Player.h"
+#include "PlayerMode.h"
 #include "Random.h"
 #include "Timer.h"
 #include "World.h"
@@ -228,6 +229,11 @@ bool DungeonFinderQueue(Player* leader, std::string const& what, Playerbot::Role
     auto const& config = Playerbot::Services::Config();
     if (!leader || !leader->GetSession())
         return false;
+    if (PlayerMode::IsLone(leader))
+    {
+        msg = "孤勇位面禁止使用玩家机器人。";
+        return false;
+    }
     if (!config.lfg_finder_enable())
     { msg = "The dungeon finder is off on this realm (Playerbot.Lfg.Finder.Enable)."; return false; }
     uint64 const key = leader->GetGUID().GetCounter();

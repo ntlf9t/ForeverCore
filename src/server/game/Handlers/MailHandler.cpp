@@ -126,6 +126,13 @@ void WorldSession::HandleSendMail(WorldPackets::Mail::SendMail& sendMail)
         return;
     }
 
+    if (PlayerMode::IsLoneCharacter(receiverGuid))
+    {
+        SendNotification("孤勇模式玩家不能收取其他玩家的邮件。");
+        player->SendMailResult(0, MAIL_SEND, MAIL_ERR_RECIPIENT_NOT_FOUND);
+        return;
+    }
+
     if (sendMail.Info.SendMoney < 0)
     {
         GetPlayer()->SendMailResult(0, MAIL_SEND, MAIL_ERR_INTERNAL_ERROR);
@@ -460,12 +467,6 @@ void WorldSession::HandleMailReturnToSender(WorldPackets::Mail::MailReturnToSend
 //called when player takes item attached in mail
 void WorldSession::HandleMailTakeItem(WorldPackets::Mail::MailTakeItem& takeItem)
 {
-    if (PlayerMode::IsLone(_player))
-    {
-        SendNotification("孤勇模式不能收取邮件附件。");
-        return;
-    }
-
     if (!CanOpenMailBox(takeItem.Mailbox))
         return;
 
@@ -475,6 +476,12 @@ void WorldSession::HandleMailTakeItem(WorldPackets::Mail::MailTakeItem& takeItem
     if (!m || m->state == MAIL_STATE_DELETED || m->deliver_time > GameTime::GetGameTime())
     {
         player->SendMailResult(takeItem.MailID, MAIL_ITEM_TAKEN, MAIL_ERR_INTERNAL_ERROR);
+        return;
+    }
+
+    if (PlayerMode::IsLone(_player) && m->messageType == MAIL_NORMAL)
+    {
+        SendNotification("孤勇模式不能收取玩家邮件附件；拍卖行系统邮件不受影响。");
         return;
     }
 
@@ -562,12 +569,6 @@ void WorldSession::HandleMailTakeItem(WorldPackets::Mail::MailTakeItem& takeItem
 
 void WorldSession::HandleMailTakeMoney(WorldPackets::Mail::MailTakeMoney& takeMoney)
 {
-    if (PlayerMode::IsLone(_player))
-    {
-        SendNotification("孤勇模式不能收取邮件金币。");
-        return;
-    }
-
     if (!CanOpenMailBox(takeMoney.Mailbox))
         return;
 
@@ -578,6 +579,12 @@ void WorldSession::HandleMailTakeMoney(WorldPackets::Mail::MailTakeMoney& takeMo
         (takeMoney.Money > 0 && m->money != uint64(takeMoney.Money)))
     {
         player->SendMailResult(takeMoney.MailID, MAIL_MONEY_TAKEN, MAIL_ERR_INTERNAL_ERROR);
+        return;
+    }
+
+    if (PlayerMode::IsLone(_player) && m->messageType == MAIL_NORMAL)
+    {
+        SendNotification("孤勇模式不能收取玩家邮件金币；拍卖行退款不受影响。");
         return;
     }
 

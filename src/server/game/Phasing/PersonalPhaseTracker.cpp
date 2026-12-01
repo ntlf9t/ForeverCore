@@ -22,6 +22,7 @@
 #include "Object.h"
 #include "ObjectGridLoader.h"
 #include "ObjectMgr.h"
+#include "PlayerMode.h"
 
  /*********************************************************/
  /***            PlayerPersonalPhasesTracker            ***/
@@ -129,7 +130,8 @@ void MultiPersonalPhaseTracker::LoadGrid(PhaseShift const& phaseShift, NGridType
         if (!phaseRef.IsPersonal())
             continue;
 
-        if (!sObjectMgr->HasPersonalSpawns(map->GetId(), map->GetDifficultyID(), phaseRef.Id))
+        if (!sObjectMgr->HasPersonalSpawns(map->GetId(), map->GetDifficultyID(), phaseRef.Id)
+            && phaseRef.Id != PlayerMode::LonePhaseId)
             continue;
 
         if (playerTracker.IsGridLoadedForPhase(grid.GetGridId(), phaseRef.Id))
