@@ -27,7 +27,8 @@ target_compile_options(trinity-warning-interface
 target_compile_options(trinity-compile-option-interface
   INTERFACE
     /permissive-
-    /utf-8)
+    /utf-8
+    /Zm200) # Increase the compiler heap used by the large core PCHs
 
 if(PLATFORM EQUAL 32)
   # mark 32 bit executables large address aware so they can use > 2GB address space
