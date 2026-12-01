@@ -290,15 +290,19 @@ namespace CreatureRandomBuff
             if (!row)
                 break;
 
+            uint8 const pickedCategory = row->category;
+            candidates.erase(std::remove_if(candidates.begin(), candidates.end(),
+                [pickedCategory](BuffRow const* candidate)
+                {
+                    return candidate->category == pickedCategory;
+                }), candidates.end());
+
             if (row->spellId)
             {
                 if (Aura* aura = creature->AddAura(row->spellId, creature))
                 {
-                    // 这个客户端不显示 duration = -1 的光环（目标框里看不到图标），
-                    // 但带正时长的能显示，所以给一个 24 小时超长时长；怪物复活会重新挂。
-                    constexpr int32 LONG_DURATION = 24 * 60 * 60 * 1000;
-                    aura->SetMaxDuration(LONG_DURATION);
-                    aura->SetDuration(LONG_DURATION);
+                    aura->SetMaxDuration(-1);
+                    aura->SetDuration(-1);
                 }
                 else if (auraFailures.fetch_add(1) < 5)
                     TC_LOG_ERROR("server.loading", ">> CRB aura failed entry={} spell={}",

@@ -43,8 +43,10 @@ SET ID = 931001,
 INSERT INTO hotfixes.spell_misc
 SELECT * FROM hotfixes.tmp_lone_spell_misc;
 
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 134334 WHERE ID = 931001;
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 4914153 WHERE ID = 931001;
 UPDATE hotfixes.spell_misc SET Attributes1 = -2147483648 WHERE ID = 931001;
+UPDATE hotfixes.spell_misc SET Attributes6 = Attributes6 | 1024 WHERE ID = 931001;
+UPDATE hotfixes.spell_misc SET Attributes9 = Attributes9 | 4096 WHERE ID = 931001;
 
 DROP TABLE hotfixes.tmp_lone_spell_misc;
 
@@ -62,8 +64,12 @@ INSERT INTO hotfixes.spell_levels
 VALUES (931001,0,0,0,0,1,931001,70938);
 
 INSERT INTO hotfixes.hotfix_blob (TableHash,RecordId,locale,`Blob`,VerifiedBuild) VALUES
-(3776013982,931001,'enUS',CONCAT(CHAR(0),'Lone warrior',CHAR(0),'Lone warrior',CHAR(0)),70938),
-(3776013982,931001,'zhCN',CONCAT(CHAR(0),'孤勇者',CHAR(0),'孤勇者',CHAR(0)),70938);
+(3776013982,931001,'enUS',CONCAT(
+  CHAR(0),'Glass Cannon: damage +$s1%, damage taken +$s2%. Lone: damage +$s3%, damage taken +$s4%, health +$s5%.',
+  CHAR(0),'Glass Cannon: damage +$s1%, damage taken +$s2%. Lone: damage +$s3%, damage taken +$s4%, health +$s5%.',CHAR(0)),70938),
+(3776013982,931001,'zhCN',CONCAT(
+  CHAR(0),'玻璃大炮：伤害 +$s1%，承伤 +$s2%。孤勇：伤害 +$s3%，承伤 +$s4%，生命 +$s5%。',
+  CHAR(0),'玻璃大炮：伤害 +$s1%，承伤 +$s2%。孤勇：伤害 +$s3%，承伤 +$s4%，生命 +$s5%。',CHAR(0)),70938);
 
 INSERT INTO hotfixes.spell_effect
   (ID,SpellID,DifficultyID,EffectIndex,Effect,EffectAura,EffectBasePoints,EffectRealPointsPerLevel,

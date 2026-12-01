@@ -57,11 +57,11 @@ FROM hotfixes.tmp_crb_spell_misc;
 
 DROP TABLE hotfixes.tmp_crb_spell_misc;
 
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 134334 WHERE SpellID BETWEEN 930001 AND 930007;
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 134811 WHERE SpellID BETWEEN 930008 AND 930013;
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135911 WHERE SpellID BETWEEN 930014 AND 930017;
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 132341 WHERE SpellID = 930018;
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135880 WHERE SpellID = 930019;
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135326 WHERE SpellID BETWEEN 930001 AND 930007;
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 132155 WHERE SpellID BETWEEN 930008 AND 930013;
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135880 WHERE SpellID BETWEEN 930014 AND 930017;
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 134952 WHERE SpellID = 930018;
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135940 WHERE SpellID = 930019;
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135824 WHERE SpellID = 930020;
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 136104 WHERE SpellID = 930021;
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135850 WHERE SpellID = 930022;
@@ -73,6 +73,8 @@ UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 132302 WHERE SpellID = 9300
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 134811 WHERE SpellID = 930028;
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135824 WHERE SpellID = 930029;
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 133951 WHERE SpellID = 930030;
+UPDATE hotfixes.spell_misc SET Attributes6 = Attributes6 | 1024
+WHERE SpellID BETWEEN 930001 AND 930030;
 
 DELETE FROM hotfixes.hotfix_data
 WHERE RecordId BETWEEN 930001 AND 930030

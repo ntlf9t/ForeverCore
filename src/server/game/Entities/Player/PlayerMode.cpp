@@ -28,8 +28,6 @@ namespace
     constexpr uint32 DUNGEON_PORTAL_CHECK_INTERVAL = 250;
 
     constexpr uint32 SPELL_LONE_AURA = 931001;
-    constexpr int32 MODE_AURA_DURATION = 20 * 24 * 60 * 60 * 1000;
-
     std::unordered_map<ObjectGuid, PlayerMode::Data> _modes;
     std::mutex _modeMutex;
 
@@ -38,8 +36,8 @@ namespace
     {
         if (Aura* aura = player->AddAura(SPELL_LONE_AURA, player))
         {
-            aura->SetMaxDuration(MODE_AURA_DURATION);
-            aura->SetDuration(MODE_AURA_DURATION);
+            aura->SetMaxDuration(-1);
+            aura->SetDuration(-1);
             double const amounts[] = { glassDamage, glassTaken, loneDamage, loneTaken, loneHealth };
             for (uint8 effectIndex = 0; effectIndex < std::size(amounts); ++effectIndex)
                 if (AuraEffect* effect = aura->GetEffect(SpellEffIndex(effectIndex)))

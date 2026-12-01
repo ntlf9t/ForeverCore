@@ -117,11 +117,11 @@ SELECT * FROM hotfixes.tmp_crb_spell_misc;
 DROP TABLE hotfixes.tmp_crb_spell_misc;
 
 -- 保留模板的全部客户端显示字段，仅按相似技能名称替换主图标。
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 134334 WHERE ID BETWEEN 930001 AND 930007;  -- Sayge's Dark Fortune of Damage
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 134811 WHERE ID BETWEEN 930008 AND 930013;  -- Swiftness of Zanza
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135911 WHERE ID BETWEEN 930014 AND 930017;  -- Shieldsworn
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 132341 WHERE ID = 930018;                  -- Defensive Stance
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135880 WHERE ID = 930019;                  -- Holy Shield
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135326 WHERE ID BETWEEN 930001 AND 930007;  -- Damage
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 132155 WHERE ID BETWEEN 930008 AND 930013;  -- Attack speed
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135880 WHERE ID BETWEEN 930014 AND 930017;  -- All-school damage reduction
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 134952 WHERE ID = 930018;                  -- Physical damage reduction
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135940 WHERE ID = 930019;                  -- Holy damage reduction
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135824 WHERE ID = 930020;                  -- Fire Nova
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 136104 WHERE ID = 930021;                  -- Thorns
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135850 WHERE ID = 930022;                  -- Frost Ward
@@ -133,6 +133,8 @@ UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 132302 WHERE ID = 930027;  
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 134811 WHERE ID = 930028;                  -- Swiftness of Zanza
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135824 WHERE ID = 930029;                  -- Fire Nova
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 133951 WHERE ID = 930030;                  -- 宝藏
+UPDATE hotfixes.spell_misc SET Attributes6 = Attributes6 | 1024
+WHERE ID BETWEEN 930001 AND 930030;
 
 INSERT INTO hotfixes.spell_aura_options
   (ID,DifficultyID,CumulativeAura,ProcCategoryRecovery,ProcChance,ProcCharges,SpellProcsPerMinuteID,ProcTypeMask1,ProcTypeMask2,SpellID,VerifiedBuild)
