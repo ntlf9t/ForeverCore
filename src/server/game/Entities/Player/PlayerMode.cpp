@@ -303,13 +303,25 @@ namespace PlayerMode
             ChatHandler(heir->GetSession()).PSendSysMessage("你继承了 %s 的一件装备。", player->GetName().c_str());
         }
 
-        uint64 gold = player->GetMoney() / 2;
-        if (gold > 0)
+        uint64 const inheritedCopper = player->GetMoney() / 2;
+        if (inheritedCopper > 0)
         {
-            player->ModifyMoney(-int64(gold));
-            heir->ModifyMoney(int64(gold));
-            ChatHandler(heir->GetSession()).PSendSysMessage("你继承了 %s 的 %s 金币。",
-                player->GetName().c_str(), std::to_string(gold).c_str());
+            if (!heir->ModifyMoney(int64(inheritedCopper)))
+            {
+                ChatHandler(heir->GetSession()).PSendSysMessage(
+                    "你本次无法继承 %s 的金币遗产：金币已达上限。", player->GetName().c_str());
+                return;
+            }
+
+            player->ModifyMoney(-int64(inheritedCopper));
+
+            uint64 const inheritedGold = inheritedCopper / GOLD;
+            uint64 const inheritedSilver = inheritedCopper % GOLD / SILVER;
+            uint64 const inheritedRemainderCopper = inheritedCopper % SILVER;
+            ChatHandler(heir->GetSession()).PSendSysMessage(
+                "你继承了 %s 的 %u金%u银%u铜。",
+                player->GetName().c_str(), uint32(inheritedGold), uint32(inheritedSilver),
+                uint32(inheritedRemainderCopper));
         }
     }
 
