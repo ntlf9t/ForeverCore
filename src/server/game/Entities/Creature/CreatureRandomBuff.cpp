@@ -54,8 +54,28 @@ namespace
     {
         if (!creature->IsAlive())
             return false;
-        if (!creature->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
-            return false;
+
+        Map* map = creature->GetMap();
+        bool loneEligible = creature->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId);
+        if (!loneEligible)
+        {
+            if (!map || !map->IsDungeon())
+                return false;
+
+            for (MapReference const& ref : map->GetPlayers())
+            {
+                if (Player* player = ref.GetSource())
+                {
+                    if (player->IsInWorld() && PlayerMode::IsLone(player))
+                    {
+                        loneEligible = true;
+                        break;
+                    }
+                }
+            }
+            if (!loneEligible)
+                return false;
+        }
 
         // 宠物 / 召唤物 / 图腾 / 触发器 / 小动物不参与
         if (creature->IsPet() || creature->IsSummon() || creature->IsTotem())
@@ -72,8 +92,7 @@ namespace
                 return false;
         }
 
-        Map* map = creature->GetMap();
-        if (!map || map->IsBattlegroundOrArena())
+        if (map->IsBattlegroundOrArena())
             return false;
 
         return true;

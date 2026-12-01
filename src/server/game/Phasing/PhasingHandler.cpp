@@ -414,7 +414,8 @@ void PhasingHandler::OnAreaChange(WorldObject* object)
     }
 
     Player* player = object->ToPlayer();
-    if (player && PlayerMode::IsLone(player))
+    if (player && PlayerMode::IsLone(player)
+        && player->GetMap() && !player->GetMap()->IsDungeon())
     {
         SetExclusivePhase(player, PlayerMode::LonePhaseId, true);
         return;

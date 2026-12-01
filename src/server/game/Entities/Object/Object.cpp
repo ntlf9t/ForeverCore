@@ -16,7 +16,6 @@
  */
 
 #include "Object.h"
-#include "AreaTrigger.h"
 #include "BattlefieldMgr.h"
 #include "CellImpl.h"
 #include "CinematicMgr.h"
@@ -864,8 +863,9 @@ bool WorldObject::CanSeeOrDetect(WorldObject const* obj, CanSeeOrDetectExtraArgs
     bool const loneTarget = targetOwner && PlayerMode::IsLone(const_cast<Player*>(targetOwner));
     bool const botViewer = viewerOwner && viewerOwner->GetSession() && viewerOwner->GetSession()->IsBot();
     bool const botTarget = targetOwner && targetOwner->GetSession() && targetOwner->GetSession()->IsBot();
+    bool const worldMapIsolation = GetMap() && GetMap()->IsWorldMap();
     if ((botViewer && loneTarget) || (botTarget && loneViewer)
-        || (viewerOwner && targetOwner && loneViewer != loneTarget))
+        || (worldMapIsolation && viewerOwner && targetOwner && loneViewer != loneTarget))
         return false;
 
     Player const* viewer = ToPlayer();
@@ -878,23 +878,6 @@ bool WorldObject::CanSeeOrDetect(WorldObject const* obj, CanSeeOrDetectExtraArgs
     bool ignorePhaseShift = args.IgnorePhaseShift;
     if (!ignorePhaseShift && viewer && viewer->IsGameMaster() && obj->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
         ignorePhaseShift = true;
-
-    // 地图内/副本入口退出的静态传送区域属于跨位面基础设施。
-    // 只绕过传送型 AreaTrigger，不开放普通玩家、怪物或宠物。
-    if (!ignorePhaseShift)
-    {
-        if (AreaTrigger const* areaTrigger = obj->ToAreaTrigger())
-        {
-            if (AreaTriggerTemplate const* areaTriggerTemplate = areaTrigger->GetTemplate())
-            {
-                ignorePhaseShift = std::ranges::any_of(areaTriggerTemplate->Actions,
-                    [](AreaTriggerAction const& action)
-                    {
-                        return action.ActionType == AREATRIGGER_ACTION_TELEPORT;
-                    });
-            }
-        }
-    }
 
     if (obj->IsNeverVisibleFor(this, args.ImplicitDetection) || CanNeverSee(obj, ignorePhaseShift))
         return false;

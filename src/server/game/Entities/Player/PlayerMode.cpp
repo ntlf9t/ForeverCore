@@ -169,6 +169,18 @@ namespace PlayerMode
         if (!player || !player->IsInWorld())
             return;
 
+        if (player->GetMap() && player->GetMap()->IsDungeon())
+        {
+            if (!player->GetPhaseShift().HasPhase(LonePhaseId))
+                return;
+
+            PhasingHandler::RemovePhase(player, LonePhaseId, false);
+            PhasingHandler::OnMapChange(player);
+            PhasingHandler::OnAreaChange(player);
+            PhasingHandler::OnConditionChange(player);
+            return;
+        }
+
         if (IsLone(player))
         {
             PhasingHandler::SetExclusivePhase(player, LonePhaseId, true);

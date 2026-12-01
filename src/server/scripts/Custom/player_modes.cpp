@@ -7,6 +7,9 @@
 
 #include "Chat.h"
 #include "ChatCommand.h"
+#include "Creature.h"
+#include "CreatureRandomBuff.h"
+#include "Map.h"
 #include "Player.h"
 #include "PlayerMode.h"
 #include "RBAC.h"
@@ -195,6 +198,11 @@ public:
     void OnMapChanged(Player* player) override
     {
         PlayerMode::ApplyPhasing(player);
+
+        if (PlayerMode::IsLone(player) && player->GetMap() && player->GetMap()->IsDungeon())
+            for (auto const& [_, creature] : player->GetMap()->GetCreatureBySpawnIdStore())
+                if (creature)
+                    CreatureRandomBuff::Apply(creature);
     }
 
     void OnAddonMessageSent(Player* player, uint32 /*type*/, std::string const& prefix,
