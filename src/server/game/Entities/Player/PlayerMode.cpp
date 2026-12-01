@@ -4,9 +4,11 @@
 #include "Chat.h"
 #include "DB2Stores.h"
 #include "DatabaseEnv.h"
+#include "GameObject.h"
 #include "Item.h"
 #include "Guild.h"
 #include "Log.h"
+#include "Map.h"
 #include "PhasingHandler.h"
 #include "Player.h"
 #include "Random.h"
@@ -21,6 +23,9 @@
 
 namespace
 {
+    constexpr float DUNGEON_PORTAL_ENTER_RANGE = 15.0f;
+    constexpr float DUNGEON_PORTAL_LEAVE_RANGE = 25.0f;
+
     constexpr uint32 SPELL_GLASS_DAMAGE = 931001;  // aura 79  玻璃大炮：造成伤害 +30%
     constexpr uint32 SPELL_GLASS_TAKEN  = 931002;  // aura 87  玻璃大炮：受到伤害 +30%
     constexpr uint32 SPELL_LONE_DAMAGE  = 931004;  // aura 79  孤勇永久：造成伤害 +X%
@@ -29,6 +34,24 @@ namespace
 
     std::unordered_map<ObjectGuid, PlayerMode::Data> _modes;
     std::mutex _modeMutex;
+
+    bool IsDungeonPortal(Player const* player, float range)
+    {
+        if (!player->GetMap() || !player->GetMap()->IsWorldMap())
+            return false;
+
+        for (auto const& [spawnId, gameObject] : player->GetMap()->GetGameObjectBySpawnIdStore())
+        {
+            (void)spawnId;
+            if (!gameObject || (gameObject->GetEntry() != 1100000 && gameObject->GetEntry() != 1100001))
+                continue;
+
+            if (player->IsWithinDistInMap(gameObject, range))
+                return true;
+        }
+
+        return false;
+    }
 
     bool HasAnyInitialInventoryViolation(Player* player, std::string& reason)
     {
@@ -182,6 +205,20 @@ namespace PlayerMode
 
         if (IsLone(player))
         {
+            if (IsDungeonPortal(player, DUNGEON_PORTAL_ENTER_RANGE))
+            {
+                {
+                    std::lock_guard<std::mutex> lock(_modeMutex);
+                    _modes[player->GetGUID()].nearDungeonPortal = true;
+                }
+                if (player->GetPhaseShift().HasPhase(LonePhaseId))
+                    PhasingHandler::RemovePhase(player, LonePhaseId, false);
+                PhasingHandler::OnMapChange(player);
+                PhasingHandler::OnAreaChange(player);
+                PhasingHandler::OnConditionChange(player);
+                return;
+            }
+
             PhasingHandler::SetExclusivePhase(player, LonePhaseId, true);
             return;
         }
@@ -191,6 +228,48 @@ namespace PlayerMode
         PhasingHandler::OnMapChange(player);
         PhasingHandler::OnAreaChange(player);
         PhasingHandler::OnConditionChange(player);
+    }
+
+    bool IsNearDungeonPortal(Player* player)
+    {
+        if (!player)
+            return false;
+
+        std::lock_guard<std::mutex> lock(_modeMutex);
+        auto it = _modes.find(player->GetGUID());
+        return it != _modes.end() && it->second.nearDungeonPortal;
+    }
+
+    void UpdatePortalPhasing(Player* player, uint32 diff)
+    {
+        if (!player || !IsLone(player) || !player->GetMap() || !player->GetMap()->IsWorldMap())
+            return;
+
+        bool currentlyNear = false;
+        bool stateChanged = false;
+        {
+            std::lock_guard<std::mutex> lock(_modeMutex);
+            Data& data = _modes[player->GetGUID()];
+            data.portalCheckTimer += diff;
+            if (data.portalCheckTimer < 500)
+                return;
+
+            data.portalCheckTimer = 0;
+            float const threshold = data.nearDungeonPortal
+                ? DUNGEON_PORTAL_LEAVE_RANGE
+                : DUNGEON_PORTAL_ENTER_RANGE;
+            currentlyNear = IsDungeonPortal(player, threshold);
+            if (currentlyNear == data.nearDungeonPortal)
+                return;
+
+            data.nearDungeonPortal = currentlyNear;
+            stateChanged = true;
+        }
+
+        if (!stateChanged)
+            return;
+
+        ApplyPhasing(player);
     }
 
     void SyncTalentPoints(Player* player)

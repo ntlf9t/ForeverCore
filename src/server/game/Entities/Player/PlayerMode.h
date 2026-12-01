@@ -26,6 +26,8 @@ namespace PlayerMode
         bool chosen = false;        // 是否已选择过模式
         bool lone = false;          // 孤勇
         bool loneExited = false;    // 已退出孤勇，保留固定的 +30% 伤害/生命
+        bool nearDungeonPortal = false;
+        uint32 portalCheckTimer = 0;
         uint32 loneDamage = 0;      // 孤勇增伤 %
         uint32 loneHealth = 0;      // 孤勇生命 %
         uint32 loneTaken = 0;       // 孤勇承伤 %（负面）
@@ -45,6 +47,8 @@ namespace PlayerMode
     // 登录 / 选择孤勇 / 重生奖励变化后调用：挂上或刷新孤勇 Buff
     void ApplyAuras(Player* player);
     void ApplyPhasing(Player* player);
+    void UpdatePortalPhasing(Player* player, uint32 diff);
+    bool IsNearDungeonPortal(Player* player);
 
     bool IsLone(Player* player);
     bool IsLoneCharacter(ObjectGuid const& guid);

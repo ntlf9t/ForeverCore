@@ -921,6 +921,8 @@ void Player::Update(uint32 p_time)
     if (!IsInWorld())
         return;
 
+    PlayerMode::UpdatePortalPhasing(this, p_time);
+
     // undelivered mail
     if (m_nextMailDelivereTime && m_nextMailDelivereTime <= GameTime::GetGameTime())
     {
