@@ -73,7 +73,8 @@ DELETE FROM hotfixes.hotfix_data
  WHERE (TableHash = 1187407512 AND RecordId BETWEEN 930001 AND 930030)
     OR (TableHash = 3322146344 AND RecordId BETWEEN 930001 AND 930030)
     OR (TableHash = 4030871717 AND RecordId BETWEEN 2930011 AND 2930322)
-    OR (TableHash IN (4096770149,3689412649,1720692227,501138918) AND RecordId BETWEEN 930001 AND 930030);
+    OR (TableHash IN (4096770149,3689412649,1720692227,501138918) AND RecordId BETWEEN 930001 AND 930030)
+    OR (TableHash = 3776013982 AND RecordId BETWEEN 930001 AND 930030);
 
 DELETE FROM hotfixes.spell_name   WHERE ID BETWEEN 930001 AND 930030;
 DELETE FROM hotfixes.spell_name_locale WHERE ID BETWEEN 930001 AND 930030 AND locale = 'zhCN';
@@ -83,6 +84,8 @@ DELETE FROM hotfixes.spell_aura_options WHERE ID BETWEEN 930001 AND 930030;
 DELETE FROM hotfixes.spell_categories WHERE ID BETWEEN 930001 AND 930030;
 DELETE FROM hotfixes.spell_interrupts WHERE ID BETWEEN 930001 AND 930030;
 DELETE FROM hotfixes.spell_levels WHERE ID BETWEEN 930001 AND 930030;
+DELETE FROM hotfixes.hotfix_blob
+ WHERE TableHash = 3776013982 AND RecordId BETWEEN 930001 AND 930030 AND locale IN ('enUS','zhCN');
 
 INSERT INTO hotfixes.spell_name (ID, Name, VerifiedBuild)
 SELECT sid, name, 70938 FROM world.tmp_crb_spell;
@@ -147,6 +150,13 @@ INSERT INTO hotfixes.spell_levels
   (ID,DifficultyID,MaxLevel,MaxPassiveAuraLevel,BaseLevel,SpellLevel,SpellID,VerifiedBuild)
 SELECT sid,0,0,0,0,1,sid,70938 FROM world.tmp_crb_spell;
 
+INSERT INTO hotfixes.hotfix_blob (TableHash,RecordId,locale,`Blob`,VerifiedBuild)
+SELECT 3776013982,sid,'enUS',CONCAT(CHAR(0),name,CHAR(0),name,CHAR(0)),70938
+FROM world.tmp_crb_spell;
+INSERT INTO hotfixes.hotfix_blob (TableHash,RecordId,locale,`Blob`,VerifiedBuild)
+SELECT 3776013982,sid,'zhCN',CONCAT(CHAR(0),name,CHAR(0),name,CHAR(0)),70938
+FROM world.tmp_crb_spell;
+
 -- 第一个效果
 INSERT INTO hotfixes.spell_effect
   (ID, SpellID, DifficultyID, EffectIndex, Effect, EffectAura, EffectBasePoints, EffectRealPointsPerLevel,
@@ -188,6 +198,8 @@ INSERT INTO hotfixes.hotfix_data (Id, UniqueId, TableHash, RecordId, Status, Ver
 SELECT @hid := @hid + 1, @hid, 1720692227, sid, 1, 70938 FROM world.tmp_crb_spell;
 INSERT INTO hotfixes.hotfix_data (Id, UniqueId, TableHash, RecordId, Status, VerifiedBuild)
 SELECT @hid := @hid + 1, @hid, 501138918, sid, 1, 70938 FROM world.tmp_crb_spell;
+INSERT INTO hotfixes.hotfix_data (Id, UniqueId, TableHash, RecordId, Status, VerifiedBuild)
+SELECT @hid := @hid + 1, @hid, 3776013982, sid, 1, 70938 FROM world.tmp_crb_spell;
 
 SELECT COUNT(*) AS spells FROM hotfixes.spell_name WHERE ID BETWEEN 930001 AND 930030;
 SELECT COUNT(*) AS effects FROM hotfixes.spell_effect WHERE SpellID BETWEEN 930001 AND 930030;

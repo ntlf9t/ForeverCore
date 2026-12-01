@@ -7,7 +7,7 @@ SET NAMES utf8mb4;
 DELETE FROM hotfixes.hotfix_data WHERE (TableHash=1187407512 AND RecordId BETWEEN 931001 AND 931006)
    OR (TableHash=3322146344 AND RecordId BETWEEN 931001 AND 931006)
    OR (TableHash=4030871717 AND RecordId BETWEEN 2933001 AND 2933006)
-   OR (TableHash IN (4096770149,3689412649,1720692227,501138918) AND RecordId BETWEEN 931001 AND 931006);
+   OR (TableHash IN (4096770149,3689412649,1720692227,501138918,3776013982) AND RecordId BETWEEN 931001 AND 931006);
 DELETE FROM hotfixes.spell_name WHERE ID BETWEEN 931001 AND 931006;
 DELETE FROM hotfixes.spell_name_locale WHERE ID BETWEEN 931001 AND 931006 AND locale='zhCN';
 DELETE FROM hotfixes.spell_misc WHERE ID BETWEEN 931001 AND 931006;
@@ -16,6 +16,8 @@ DELETE FROM hotfixes.spell_aura_options WHERE ID BETWEEN 931001 AND 931006;
 DELETE FROM hotfixes.spell_categories WHERE ID BETWEEN 931001 AND 931006;
 DELETE FROM hotfixes.spell_interrupts WHERE ID BETWEEN 931001 AND 931006;
 DELETE FROM hotfixes.spell_levels WHERE ID BETWEEN 931001 AND 931006;
+DELETE FROM hotfixes.hotfix_blob
+ WHERE TableHash = 3776013982 AND RecordId BETWEEN 931001 AND 931006 AND locale IN ('enUS','zhCN');
 
 INSERT INTO hotfixes.spell_name (ID,Name,VerifiedBuild) VALUES
 (931001,'孤勇者',70938);
@@ -59,6 +61,10 @@ INSERT INTO hotfixes.spell_levels
   (ID,DifficultyID,MaxLevel,MaxPassiveAuraLevel,BaseLevel,SpellLevel,SpellID,VerifiedBuild)
 VALUES (931001,0,0,0,0,1,931001,70938);
 
+INSERT INTO hotfixes.hotfix_blob (TableHash,RecordId,locale,`Blob`,VerifiedBuild) VALUES
+(3776013982,931001,'enUS',CONCAT(CHAR(0),'Lone warrior',CHAR(0),'Lone warrior',CHAR(0)),70938),
+(3776013982,931001,'zhCN',CONCAT(CHAR(0),'孤勇者',CHAR(0),'孤勇者',CHAR(0)),70938);
+
 INSERT INTO hotfixes.spell_effect
   (ID,SpellID,DifficultyID,EffectIndex,Effect,EffectAura,EffectBasePoints,EffectRealPointsPerLevel,
    EffectMiscValue1,EffectMiscValue2,ImplicitTarget1,ImplicitTarget2,EffectAmplitude,Coefficient,
@@ -81,6 +87,7 @@ INSERT INTO hotfixes.hotfix_data (Id,UniqueId,TableHash,RecordId,Status,Verified
 (@hid := @hid + 1, @hid, 4096770149, 931001, 1, 70938),
 (@hid := @hid + 1, @hid, 3689412649, 931001, 1, 70938),
 (@hid := @hid + 1, @hid, 1720692227, 931001, 1, 70938),
-(@hid := @hid + 1, @hid, 501138918, 931001, 1, 70938);
+(@hid := @hid + 1, @hid, 501138918, 931001, 1, 70938),
+(@hid := @hid + 1, @hid, 3776013982, 931001, 1, 70938);
 
 SELECT ID,Name FROM hotfixes.spell_name WHERE ID BETWEEN 931001 AND 931006;
