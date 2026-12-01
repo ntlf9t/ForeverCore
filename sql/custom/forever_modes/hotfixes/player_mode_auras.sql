@@ -28,7 +28,7 @@ CREATE TEMPORARY TABLE hotfixes.tmp_lone_spell_misc AS
 SELECT misc.*
 FROM (
   SELECT * FROM hotfixes.spell_misc
-  WHERE SpellID = 7294
+  WHERE SpellID = 23768
   ORDER BY VerifiedBuild DESC
   LIMIT 1
 ) AS misc;
@@ -42,7 +42,7 @@ INSERT INTO hotfixes.spell_misc
 SELECT * FROM hotfixes.tmp_lone_spell_misc;
 
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 134334 WHERE ID = 931001;
-UPDATE hotfixes.spell_misc SET Attributes1 = Attributes1 - 2147483648 WHERE ID = 931001;
+UPDATE hotfixes.spell_misc SET Attributes1 = -2147483648 WHERE ID = 931001;
 
 DROP TABLE hotfixes.tmp_lone_spell_misc;
 

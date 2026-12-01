@@ -19,7 +19,7 @@ CREATE TEMPORARY TABLE hotfixes.tmp_crb_spell_misc AS
 SELECT misc.*, crb.SpellID AS customSpellId
 FROM (
   SELECT * FROM hotfixes.spell_misc
-  WHERE SpellID = 7294
+  WHERE SpellID = 23768
   ORDER BY VerifiedBuild DESC
   LIMIT 1
 ) AS misc

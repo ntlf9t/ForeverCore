@@ -90,14 +90,14 @@ SELECT sid, name, 70938 FROM world.tmp_crb_spell;
 INSERT INTO hotfixes.spell_name_locale (ID, locale, Name_lang, VerifiedBuild)
 SELECT sid, 'zhCN', name, 70938 FROM world.tmp_crb_spell;
 
--- 8990 在 Forever 客户端中是 7294 的同名模板。复制完整 spell_misc 记录，
--- 只替换 ID/SpellID，保留客户端可识别的全部属性、时长、图标和显示标志。
+-- 23768 是客户端已确认显示在玩家 Buff 栏的世界增益模板。
+-- 仅复制可见性/时长/标志，只替换 ID/SpellID；各自图标与数值 effect 随后覆盖。
 DROP TABLE IF EXISTS hotfixes.tmp_crb_spell_misc;
 CREATE TEMPORARY TABLE hotfixes.tmp_crb_spell_misc AS
 SELECT misc.*, crb.sid
 FROM (
   SELECT * FROM hotfixes.spell_misc
-  WHERE SpellID = 7294
+  WHERE SpellID = 23768
   ORDER BY VerifiedBuild DESC
   LIMIT 1
 ) AS misc
