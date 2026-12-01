@@ -2044,7 +2044,7 @@ bool Creature::LoadFromDB(ObjectGuid::LowType spawnId, Map* map, bool addToMap, 
 
     m_respawnTime = allowDuplicate ? 0 : GetMap()->GetCreatureRespawnTime(m_spawnId);
 
-    if (!m_respawnTime && !map->IsSpawnGroupActive(data->spawnGroupData->groupId))
+    if (!m_respawnTime && !allowDuplicate && !map->IsSpawnGroupActive(data->spawnGroupData->groupId))
     {
         if (!m_respawnCompatibilityMode)
         {

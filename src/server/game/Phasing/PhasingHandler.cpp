@@ -27,6 +27,7 @@
 #include "MiscPackets.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
+#include "PlayerMode.h"
 #include "PartyPackets.h"
 #include "PhaseShift.h"
 #include "Player.h"
@@ -271,6 +272,34 @@ void PhasingHandler::ResetPhaseShift(WorldObject* object)
     }
 }
 
+void PhasingHandler::SetExclusivePhase(WorldObject* object, uint32 phaseId, bool updateVisibility)
+{
+    ControlledUnitVisitor visitor(object);
+    object->GetPhaseShift().ClearPhases();
+    object->GetSuppressedPhaseShift().ClearPhases();
+    bool changed = object->GetPhaseShift().AddPhase(phaseId, GetPhaseFlags(phaseId), nullptr);
+    if (object->GetPhaseShift().PersonalReferences)
+        object->GetPhaseShift().PersonalGuid = object->GetGUID();
+
+    if (Unit* unit = object->ToUnit())
+    {
+        unit->OnPhaseChange();
+        visitor.VisitControlledOf(unit, [&](Unit* controlled)
+        {
+            controlled->GetPhaseShift().ClearPhases();
+            controlled->GetSuppressedPhaseShift().ClearPhases();
+            bool controlledChanged = controlled->GetPhaseShift().AddPhase(phaseId, GetPhaseFlags(phaseId), nullptr);
+            if (controlled->GetPhaseShift().PersonalReferences)
+                controlled->GetPhaseShift().PersonalGuid = unit->GetGUID();
+            if (controlledChanged)
+                controlled->OnPhaseChange();
+        });
+        unit->RemoveNotOwnSingleTargetAuras(true);
+    }
+
+    UpdateVisibilityIfNeeded(object, updateVisibility, changed);
+}
+
 void PhasingHandler::InheritPhaseShift(WorldObject* target, WorldObject const* source)
 {
     target->GetPhaseShift() = source->GetPhaseShift();
@@ -376,6 +405,13 @@ void PhasingHandler::OnAreaChange(WorldObject* object)
     {
         if (phaseShift.PersonalReferences)
             phaseShift.PersonalGuid = object->GetGUID();
+    }
+
+    Player* player = object->ToPlayer();
+    if (player && PlayerMode::IsLone(player))
+    {
+        SetExclusivePhase(player, PlayerMode::LonePhaseId, true);
+        return;
     }
 
     UpdateVisibilityIfNeeded(object, true, changed);

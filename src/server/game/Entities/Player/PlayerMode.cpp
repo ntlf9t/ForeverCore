@@ -169,13 +169,14 @@ namespace PlayerMode
         if (!player || !player->IsInWorld())
             return;
 
-        PhasingHandler::ResetPhaseShift(player);
         if (IsLone(player))
         {
-            PhasingHandler::AddPhase(player, LonePhaseId, true);
+            PhasingHandler::SetExclusivePhase(player, LonePhaseId, true);
             return;
         }
 
+        if (player->GetPhaseShift().HasPhase(LonePhaseId))
+            PhasingHandler::RemovePhase(player, LonePhaseId, false);
         PhasingHandler::OnMapChange(player);
         PhasingHandler::OnAreaChange(player);
         PhasingHandler::OnConditionChange(player);
