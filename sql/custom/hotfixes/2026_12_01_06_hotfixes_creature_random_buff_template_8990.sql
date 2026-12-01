@@ -101,7 +101,7 @@ INSERT INTO hotfixes.spell_levels
 SELECT ID,0,0,0,0,1,ID,70938 FROM hotfixes.spell_name WHERE ID BETWEEN 930001 AND 930030;
 
 INSERT INTO hotfixes.hotfix_blob (TableHash,RecordId,locale,`Blob`,VerifiedBuild)
-SELECT 3776013982,n.ID,'enUS',CONCAT(CHAR(0),
+SELECT 3776013982,n.ID,'enUS',CONCAT(CHAR(0),CHAR(0),
   CASE
     WHEN n.ID BETWEEN 930001 AND 930007 THEN CONCAT('Damage dealt is increased by ',ABS(e.EffectBasePoints + 1),'%.')
     WHEN n.ID BETWEEN 930008 AND 930013 THEN CONCAT('Attack speed is increased by ',e.EffectBasePoints + 1,'%.')
@@ -119,11 +119,11 @@ SELECT 3776013982,n.ID,'enUS',CONCAT(CHAR(0),
     WHEN n.ID=930028 THEN 'Attack speed and movement speed are increased by 40%.'
     WHEN n.ID=930029 THEN 'Damage dealt is increased by 40% and damage taken is reduced by 20%.'
     ELSE 'Treasure creature: increased loot and gold.'
-  END,CHAR(0),CHAR(0)),70938
+  END,CHAR(0)),70938
 FROM hotfixes.spell_name n JOIN hotfixes.spell_effect e ON e.SpellID=n.ID AND e.EffectIndex=0
 WHERE n.ID BETWEEN 930001 AND 930030;
 INSERT INTO hotfixes.hotfix_blob (TableHash,RecordId,locale,`Blob`,VerifiedBuild)
-SELECT 3776013982,n.ID,'zhCN',CONCAT(CHAR(0),
+SELECT 3776013982,n.ID,'zhCN',CONCAT(CHAR(0),CHAR(0),
   CASE
     WHEN n.ID BETWEEN 930001 AND 930007 THEN CONCAT('造成的伤害提高 ',ABS(e.EffectBasePoints + 1),'%。')
     WHEN n.ID BETWEEN 930008 AND 930013 THEN CONCAT('攻击速度提高 ',e.EffectBasePoints + 1,'%。')
@@ -141,7 +141,7 @@ SELECT 3776013982,n.ID,'zhCN',CONCAT(CHAR(0),
     WHEN n.ID=930028 THEN '攻击速度和移动速度提高 40%。'
     WHEN n.ID=930029 THEN '造成伤害提高 40%，受到伤害降低 20%。'
     ELSE '宝藏怪物：掉落和金币提高。'
-  END,CHAR(0),CHAR(0)),70938
+  END,CHAR(0)),70938
 FROM hotfixes.spell_name n JOIN hotfixes.spell_effect e ON e.SpellID=n.ID AND e.EffectIndex=0
 WHERE n.ID BETWEEN 930001 AND 930030;
 

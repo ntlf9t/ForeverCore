@@ -65,11 +65,11 @@ VALUES (931001,0,0,0,0,1,931001,70938);
 
 INSERT INTO hotfixes.hotfix_blob (TableHash,RecordId,locale,`Blob`,VerifiedBuild) VALUES
 (3776013982,931001,'enUS',CONCAT(
-  CHAR(0),'Glass Cannon: damage +$s1%, damage taken +$s2%. Lone: damage +$s3%, damage taken +$s4%, health +$s5%.',
-  CHAR(0),'Glass Cannon: damage +$s1%, damage taken +$s2%. Lone: damage +$s3%, damage taken +$s4%, health +$s5%.',CHAR(0)),70938),
+  CHAR(0),CHAR(0),'Glass Cannon: damage +$s1%, damage taken +$s2%. Lone: damage +$s3%, damage taken +$s4%, health +$s5%.',
+  CHAR(0)),70938),
 (3776013982,931001,'zhCN',CONCAT(
-  CHAR(0),'玻璃大炮：伤害 +$s1%，承伤 +$s2%。孤勇：伤害 +$s3%，承伤 +$s4%，生命 +$s5%。',
-  CHAR(0),'玻璃大炮：伤害 +$s1%，承伤 +$s2%。孤勇：伤害 +$s3%，承伤 +$s4%，生命 +$s5%。',CHAR(0)),70938);
+  CHAR(0),CHAR(0),'玻璃大炮：伤害 +$s1%，承伤 +$s2%。孤勇：伤害 +$s3%，承伤 +$s4%，生命 +$s5%。',
+  CHAR(0)),70938);
 
 INSERT INTO hotfixes.spell_effect
   (ID,SpellID,DifficultyID,EffectIndex,Effect,EffectAura,EffectBasePoints,EffectRealPointsPerLevel,

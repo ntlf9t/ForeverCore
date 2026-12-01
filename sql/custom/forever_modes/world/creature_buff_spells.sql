@@ -153,7 +153,7 @@ INSERT INTO hotfixes.spell_levels
 SELECT sid,0,0,0,0,1,sid,70938 FROM world.tmp_crb_spell;
 
 INSERT INTO hotfixes.hotfix_blob (TableHash,RecordId,locale,`Blob`,VerifiedBuild)
-SELECT 3776013982,sid,'enUS',CONCAT(CHAR(0),
+SELECT 3776013982,sid,'enUS',CONCAT(CHAR(0),CHAR(0),
   CASE
     WHEN sid BETWEEN 930001 AND 930007 THEN CONCAT('Damage dealt is increased by ',ABS(bp1 + 1),'%.')
     WHEN sid BETWEEN 930008 AND 930013 THEN CONCAT('Attack speed is increased by ',bp1 + 1,'%.')
@@ -171,10 +171,10 @@ SELECT 3776013982,sid,'enUS',CONCAT(CHAR(0),
     WHEN sid = 930028 THEN 'Attack speed and movement speed are increased by 40%.'
     WHEN sid = 930029 THEN 'Damage dealt is increased by 40% and damage taken is reduced by 20%.'
     ELSE 'Treasure creature: increased loot and gold.'
-  END,CHAR(0),CHAR(0)),70938
+  END,CHAR(0)),70938
 FROM world.tmp_crb_spell;
 INSERT INTO hotfixes.hotfix_blob (TableHash,RecordId,locale,`Blob`,VerifiedBuild)
-SELECT 3776013982,sid,'zhCN',CONCAT(CHAR(0),
+SELECT 3776013982,sid,'zhCN',CONCAT(CHAR(0),CHAR(0),
   CASE
     WHEN sid BETWEEN 930001 AND 930007 THEN CONCAT('造成的伤害提高 ',ABS(bp1 + 1),'%。')
     WHEN sid BETWEEN 930008 AND 930013 THEN CONCAT('攻击速度提高 ',bp1 + 1,'%。')
@@ -192,7 +192,7 @@ SELECT 3776013982,sid,'zhCN',CONCAT(CHAR(0),
     WHEN sid = 930028 THEN '攻击速度和移动速度提高 40%。'
     WHEN sid = 930029 THEN '造成伤害提高 40%，受到伤害降低 20%。'
     ELSE '宝藏怪物：掉落和金币提高。'
-  END,CHAR(0),CHAR(0)),70938
+  END,CHAR(0)),70938
 FROM world.tmp_crb_spell;
 
 -- 第一个效果
