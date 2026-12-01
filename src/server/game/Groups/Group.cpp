@@ -146,6 +146,9 @@ void Group::SelectNewPartyOrRaidLeader()
 
 bool Group::Create(Player* leader)
 {
+    if (!leader || PlayerMode::IsLone(leader))
+        return false;
+
     ObjectGuid leaderGuid = leader->GetGUID();
 
     m_guid = ObjectGuid::Create<HighGuid::Party>(sGroupMgr->GenerateGroupId());

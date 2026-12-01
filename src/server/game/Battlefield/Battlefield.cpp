@@ -525,7 +525,11 @@ bool Battlefield::AddOrSetPlayerToCorrectBfGroup(Player* player)
     {
         group = new Group;
         group->SetBattlefieldGroup(this);
-        group->Create(player);
+        if (!group->Create(player))
+        {
+            delete group;
+            return false;
+        }
         sGroupMgr->AddGroup(group);
         m_Groups[player->GetTeamId()].insert(group->GetGUID());
     }

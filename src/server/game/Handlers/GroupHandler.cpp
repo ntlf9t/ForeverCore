@@ -250,7 +250,12 @@ void WorldSession::HandlePartyInviteResponseOpcode(WorldPackets::Party::PartyInv
             // If we're about to create a group there really should be a leader present
             ASSERT(leader);
             group->RemoveInvite(leader);
-            group->Create(leader);
+            if (!group->Create(leader))
+            {
+                group->RemoveAllInvites();
+                delete group;
+                return;
+            }
             sGroupMgr->AddGroup(group);
         }
 

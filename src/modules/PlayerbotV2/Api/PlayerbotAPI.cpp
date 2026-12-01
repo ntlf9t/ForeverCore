@@ -5718,7 +5718,12 @@ Result API::accept_group_invite()
         Player* leader = ObjectAccessor::FindPlayer(g->GetLeaderGUID());
         if (!leader) { g->RemoveAllInvites(); return Result::ServerRefused; }
         g->RemoveInvite(leader);
-        g->Create(leader);
+        if (!g->Create(leader))
+        {
+            g->RemoveAllInvites();
+            delete g;
+            return Result::ServerRefused;
+        }
         sGroupMgr->AddGroup(g);
         // A world bot's own invite made this group (idle:invite_nearby_player): a pickup group, which breaks up again (Fleet/PickupGroups.h).
         formed_by_bot = Services::Lifecycle().is_bot(leader->GetGUID().GetCounter());

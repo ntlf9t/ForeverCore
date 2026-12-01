@@ -720,7 +720,11 @@ void WorldSession::HandleBattlemasterJoinArena(WorldPackets::Battleground::Battl
     if (!grp)
     {
         grp = new Group();
-        grp->Create(_player);
+        if (!grp->Create(_player))
+        {
+            delete grp;
+            return;
+        }
     }
 
     // no group found, error

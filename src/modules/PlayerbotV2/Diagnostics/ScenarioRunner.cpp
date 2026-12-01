@@ -701,7 +701,12 @@ void FormGroup(Run& run)
     if (!leader)
         leader = Find(run.members.front().id);
     Group* group = new Group();
-    group->Create(leader);
+    if (!group->Create(leader))
+    {
+        TC_LOG_ERROR("playerbot.v2", "[scenario] {} could not create a group", run.def->name);
+        delete group;
+        return;
+    }
     sGroupMgr->AddGroup(group);
     if (run.members.size() > 5)
         group->ConvertToRaid();

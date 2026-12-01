@@ -1249,7 +1249,12 @@ void Battleground::AddOrSetPlayerToCorrectBgGroup(Player* player, Team team)
     {
         group = new Group;
         SetBgRaid(team, group);
-        group->Create(player);
+        if (!group->Create(player))
+        {
+            SetBgRaid(team, nullptr);
+            delete group;
+            return;
+        }
         sGroupMgr->AddGroup(group);
         Seconds countdownMaxForBGType = Seconds(StartDelayTimes[BG_STARTING_EVENT_FIRST]  / 1000);
         if (_preparationStartTime)

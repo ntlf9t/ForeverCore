@@ -1969,7 +1969,11 @@ std::string JoinOwnerGroup(Player* owner, Player* bot)
     if (!group)
     {
         group = new Group();
-        group->Create(owner);   // cannot fail for a home group (it asserts its leader joins)
+        if (!group->Create(owner))
+        {
+            delete group;
+            return "your group could not be created";
+        }
         sGroupMgr->AddGroup(group);
     }
     if (group->IsFull() && !group->isRaidGroup())
