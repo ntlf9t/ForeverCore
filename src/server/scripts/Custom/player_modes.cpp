@@ -197,12 +197,19 @@ public:
 
     void OnMapChanged(Player* player) override
     {
+        PlayerMode::ApplyAuras(player);
         PlayerMode::ApplyPhasing(player);
 
         if (PlayerMode::IsLone(player) && player->GetMap() && player->GetMap()->IsDungeon())
             for (auto const& [_, creature] : player->GetMap()->GetCreatureBySpawnIdStore())
                 if (creature)
                     CreatureRandomBuff::Apply(creature);
+    }
+
+    void OnPlayerRepop(Player* player) override
+    {
+        PlayerMode::ApplyAuras(player);
+        SendModeBuffData(player);
     }
 
     void OnAddonMessageSent(Player* player, uint32 /*type*/, std::string const& prefix,

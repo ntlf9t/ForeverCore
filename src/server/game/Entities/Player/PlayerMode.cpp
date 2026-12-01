@@ -27,14 +27,25 @@ namespace
     constexpr float DUNGEON_PORTAL_LEAVE_RANGE = 25.0f;
     constexpr uint32 DUNGEON_PORTAL_CHECK_INTERVAL = 250;
 
-    constexpr uint32 SPELL_GLASS_DAMAGE = 931001;  // aura 79  玻璃大炮：造成伤害 +30%
-    constexpr uint32 SPELL_GLASS_TAKEN  = 931002;  // aura 87  玻璃大炮：受到伤害 +30%
-    constexpr uint32 SPELL_LONE_DAMAGE  = 931004;  // aura 79  孤勇永久：造成伤害 +X%
-    constexpr uint32 SPELL_LONE_TAKEN   = 931005;  // aura 87  孤勇永久：受到伤害 +X%
-    constexpr uint32 SPELL_LONE_HEALTH  = 931006;  // aura 133 孤勇永久：最大生命 +X%
+    constexpr uint32 SPELL_LONE_AURA = 931001;
+    constexpr int32 MODE_AURA_DURATION = 20 * 24 * 60 * 60 * 1000;
 
     std::unordered_map<ObjectGuid, PlayerMode::Data> _modes;
     std::mutex _modeMutex;
+
+    void AddModeAura(Player* player, double glassDamage, double glassTaken, double loneDamage,
+        double loneTaken, double loneHealth)
+    {
+        if (Aura* aura = player->AddAura(SPELL_LONE_AURA, player))
+        {
+            aura->SetMaxDuration(MODE_AURA_DURATION);
+            aura->SetDuration(MODE_AURA_DURATION);
+            double const amounts[] = { glassDamage, glassTaken, loneDamage, loneTaken, loneHealth };
+            for (uint8 effectIndex = 0; effectIndex < std::size(amounts); ++effectIndex)
+                if (AuraEffect* effect = aura->GetEffect(SpellEffIndex(effectIndex)))
+                    effect->ChangeAmount(amounts[effectIndex]);
+        }
+    }
 
     bool IsDungeonPortal(Player const* player, float range)
     {
@@ -134,11 +145,12 @@ namespace PlayerMode
         if (!player)
             return;
 
-        player->RemoveAurasDueToSpell(SPELL_GLASS_DAMAGE);
-        player->RemoveAurasDueToSpell(SPELL_GLASS_TAKEN);
-        player->RemoveAurasDueToSpell(SPELL_LONE_DAMAGE);
-        player->RemoveAurasDueToSpell(SPELL_LONE_TAKEN);
-        player->RemoveAurasDueToSpell(SPELL_LONE_HEALTH);
+        static constexpr uint32 modeAuraSpells[] =
+        {
+            931001, 931002, 931004, 931005, 931006
+        };
+        for (uint32 spellId : modeAuraSpells)
+            player->RemoveAurasDueToSpell(spellId);
 
         Data data = Get(player);
 
@@ -148,43 +160,20 @@ namespace PlayerMode
         // 退出孤勇后只保留固定的 +30% 伤害 / +30% 生命
         if (data.loneExited)
         {
-            if (Aura* aura = player->AddAura(SPELL_LONE_DAMAGE, player))
-                if (AuraEffect* effect = aura->GetEffect(EFFECT_0))
-                    effect->ChangeAmount(30.0);
-
-            if (Aura* aura = player->AddAura(SPELL_LONE_HEALTH, player))
-                if (AuraEffect* effect = aura->GetEffect(EFFECT_0))
-                    effect->ChangeAmount(30.0);
+            AddModeAura(player, 0.0, 0.0, 30.0, 0.0, 30.0);
             return;
         }
 
-        // 玻璃大炮：只在 1~59 级存在，60 级自动消失
-        if (player->GetLevel() < 60)
-        {
-            if (Aura* aura = player->AddAura(SPELL_GLASS_DAMAGE, player))
-                if (AuraEffect* effect = aura->GetEffect(EFFECT_0))
-                    effect->ChangeAmount(30.0);
+        bool const glassCannon = player->GetLevel() < 60;
+        uint32 const loneDamage = glassCannon ? data.loneDamage : std::max<uint32>(data.loneDamage, 30);
+        uint32 const loneHealth = glassCannon ? data.loneHealth : std::max<uint32>(data.loneHealth, 30);
 
-            if (Aura* aura = player->AddAura(SPELL_GLASS_TAKEN, player))
-                if (AuraEffect* effect = aura->GetEffect(EFFECT_0))
-                    effect->ChangeAmount(30.0);
-        }
-
-        // 孤勇永久属性（60 级也保留，靠重生叠加）
-        if (data.loneDamage > 0)
-            if (Aura* aura = player->AddAura(SPELL_LONE_DAMAGE, player))
-                if (AuraEffect* effect = aura->GetEffect(EFFECT_0))
-                    effect->ChangeAmount(double(data.loneDamage));
-
-        if (data.loneTaken > 0)
-            if (Aura* aura = player->AddAura(SPELL_LONE_TAKEN, player))
-                if (AuraEffect* effect = aura->GetEffect(EFFECT_0))
-                    effect->ChangeAmount(double(data.loneTaken));
-
-        if (data.loneHealth > 0)
-            if (Aura* aura = player->AddAura(SPELL_LONE_HEALTH, player))
-                if (AuraEffect* effect = aura->GetEffect(EFFECT_0))
-                    effect->ChangeAmount(double(data.loneHealth));
+        AddModeAura(player,
+            glassCannon ? 30.0 : 0.0,
+            glassCannon ? 30.0 : 0.0,
+            double(loneDamage),
+            double(data.loneTaken),
+            double(loneHealth));
     }
 
     void ApplyPhasing(Player* player)
@@ -409,14 +398,36 @@ namespace PlayerMode
         if (!player || newLevel < 60 || !IsLone(player))
             return;
 
+        bool grantReward = false;
+        bool stateChanged = false;
         {
             std::lock_guard<std::mutex> lock(_modeMutex);
             auto it = _modes.find(player->GetGUID());
-            if (it == _modes.end() || it->second.loneRewardGiven)
+            if (it == _modes.end())
                 return;
-            it->second.loneRewardGiven = true;
+
+            if (it->second.loneDamage < 30)
+            {
+                it->second.loneDamage = 30;
+                stateChanged = true;
+            }
+            if (it->second.loneHealth < 30)
+            {
+                it->second.loneHealth = 30;
+                stateChanged = true;
+            }
+            if (!it->second.loneRewardGiven)
+            {
+                it->second.loneRewardGiven = true;
+                stateChanged = true;
+                grantReward = true;
+            }
         }
-        Save(player);
+        if (stateChanged)
+            Save(player);
+
+        if (!grantReward)
+            return;
 
         constexpr uint32 LONE_REWARD_GOLD = 10000 * GOLD;
         player->ModifyMoney(LONE_REWARD_GOLD);

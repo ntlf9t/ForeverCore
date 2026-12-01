@@ -2,7 +2,7 @@
  * 角色模式（孤勇 / 重生）
  *
  * 数据表：characters.character_modes
- * 当前阶段只做状态与选择校验；限制、Buff、重生流程在后续阶段接入。
+ * 数据库状态、位面隔离、光环、限制与重生流程已完整接入。
  */
 
 #ifndef TRINITYCORE_PLAYERMODE_H
@@ -60,7 +60,7 @@ namespace PlayerMode
     // 孤勇 60 级前永久死亡：退出公会、全服公告 + 随机遗产
     void HandleLoneDeath(Player* player);
 
-    // 等级变化：孤勇首次到 60 级发奖励（36 格包 + 1 万金）
+    // 等级变化：孤勇首次到 60 级发放 1 万金
     void HandleLevelUp(Player* player, uint8 newLevel);
 
     // 孤勇掉落倍率（物品/金币 ×3，经验不变）

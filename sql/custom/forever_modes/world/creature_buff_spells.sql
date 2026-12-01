@@ -75,26 +75,55 @@ DELETE FROM hotfixes.hotfix_data
     OR (TableHash = 4030871717 AND RecordId BETWEEN 2930011 AND 2930322);
 
 DELETE FROM hotfixes.spell_name   WHERE ID BETWEEN 930001 AND 930030;
+DELETE FROM hotfixes.spell_name_locale WHERE ID BETWEEN 930001 AND 930030 AND locale = 'zhCN';
 DELETE FROM hotfixes.spell_misc   WHERE ID BETWEEN 930001 AND 930030;
 DELETE FROM hotfixes.spell_effect WHERE SpellID BETWEEN 930001 AND 930030;
 
 INSERT INTO hotfixes.spell_name (ID, Name, VerifiedBuild)
 SELECT sid, name, 70938 FROM world.tmp_crb_spell;
 
-INSERT INTO hotfixes.spell_misc
-  (ID, SpellID, DifficultyID, CastingTimeIndex, DurationIndex, RangeIndex, SchoolMask, Attributes1,
-   Speed, LaunchDelay, MinDuration, SpellIconFileDataID, ActiveIconFileDataID, ContentTuningID,
-   ShowFutureSpellPlayerConditionID, SpellVisualScript, ActiveSpellVisualScript, VerifiedBuild)
-SELECT sid, sid, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 70938
-FROM world.tmp_crb_spell;
+INSERT INTO hotfixes.spell_name_locale (ID, locale, Name_lang, VerifiedBuild)
+SELECT sid, 'zhCN', name, 70938 FROM world.tmp_crb_spell;
 
--- 图标：被动光环客户端不会显示在 buff 栏，所以用非被动 + 代码强制永久时长；
--- 图标 FileDataID 取自现有法术，保证客户端能渲染
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135806 WHERE ID BETWEEN 930001 AND 930007;  -- 伤害
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 136118 WHERE ID BETWEEN 930008 AND 930013;  -- 攻速
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135953 WHERE ID BETWEEN 930014 AND 930017;  -- 全系减伤
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135992 WHERE ID BETWEEN 930018 AND 930024;  -- 单系减伤
-UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135924 WHERE ID BETWEEN 930025 AND 930029;  -- 复合
+-- 8990 在 Forever 客户端中是 7294 的同名模板。复制完整 spell_misc 记录，
+-- 只替换 ID/SpellID，保留客户端可识别的全部属性、时长、图标和显示标志。
+DROP TABLE IF EXISTS hotfixes.tmp_crb_spell_misc;
+CREATE TEMPORARY TABLE hotfixes.tmp_crb_spell_misc AS
+SELECT misc.*, crb.sid
+FROM (
+  SELECT * FROM hotfixes.spell_misc
+  WHERE SpellID = 7294
+  ORDER BY VerifiedBuild DESC
+  LIMIT 1
+) AS misc
+CROSS JOIN world.tmp_crb_spell AS crb;
+
+UPDATE hotfixes.tmp_crb_spell_misc
+SET ID = sid,
+    SpellID = sid,
+    VerifiedBuild = 70938;
+
+ALTER TABLE hotfixes.tmp_crb_spell_misc DROP COLUMN sid;
+INSERT INTO hotfixes.spell_misc
+SELECT * FROM hotfixes.tmp_crb_spell_misc;
+DROP TABLE hotfixes.tmp_crb_spell_misc;
+
+-- 保留模板的全部客户端显示字段，仅按相似技能名称替换主图标。
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 134334 WHERE ID BETWEEN 930001 AND 930007;  -- Sayge's Dark Fortune of Damage
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 134811 WHERE ID BETWEEN 930008 AND 930013;  -- Swiftness of Zanza
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135911 WHERE ID BETWEEN 930014 AND 930017;  -- Shieldsworn
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 132341 WHERE ID = 930018;                  -- Defensive Stance
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135880 WHERE ID = 930019;                  -- Holy Shield
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135824 WHERE ID = 930020;                  -- Fire Nova
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 136104 WHERE ID = 930021;                  -- Thorns
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135850 WHERE ID = 930022;                  -- Frost Ward
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 136191 WHERE ID = 930023;                  -- Shadowburn
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 136146 WHERE ID = 930024;                  -- Arcane Blast
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 136206 WHERE ID = 930025;                  -- Berserk
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135911 WHERE ID = 930026;                  -- Shieldsworn
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 132302 WHERE ID = 930027;                  -- Blood Splatter
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 134811 WHERE ID = 930028;                  -- Swiftness of Zanza
+UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135824 WHERE ID = 930029;                  -- Fire Nova
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 133951 WHERE ID = 930030;                  -- 宝藏
 
 -- 第一个效果
