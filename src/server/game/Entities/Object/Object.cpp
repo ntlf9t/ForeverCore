@@ -230,6 +230,9 @@ m_currMap(nullptr), m_InstanceId(0), _dbPhase(0), m_notifyflags(0), _heartbeatTi
 
 WorldObject::~WorldObject()
 {
+    if (m_currMap)
+        m_currMap->GetMultiPersonalPhaseTracker().UnregisterTrackedObject(this);
+
     // this may happen because there are many !create/delete
     if (IsStoredInWorldObjectGridContainer() && m_currMap)
     {

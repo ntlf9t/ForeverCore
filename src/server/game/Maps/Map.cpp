@@ -2813,7 +2813,24 @@ void Map::DelayedUpdate(uint32 t_diff)
 
 void Map::AddObjectToRemoveList(WorldObject* obj)
 {
-    ASSERT(obj->GetMapId() == GetId() && obj->GetInstanceId() == GetInstanceId());
+    Map* objectMap = obj->FindMap();
+    if (objectMap != this)
+    {
+        TC_LOG_ERROR("maps", "Map::AddObjectToRemoveList: Object {} (type {}, map {}, instance {}) was submitted to wrong map {} (instance {}){}",
+            obj->GetGUID().ToString(), uint32(obj->GetTypeId()), obj->GetMapId(), obj->GetInstanceId(), GetId(), GetInstanceId(),
+            objectMap ? "" : "; object has no current map");
+
+        if (objectMap)
+            objectMap->AddObjectToRemoveList(obj);
+        return;
+    }
+
+    if (obj->GetMapId() != GetId() || obj->GetInstanceId() != GetInstanceId())
+    {
+        TC_LOG_ERROR("maps", "Map::AddObjectToRemoveList: Object {} (type {}) has inconsistent location map {} instance {}, current map {} instance {}",
+            obj->GetGUID().ToString(), uint32(obj->GetTypeId()), obj->GetMapId(), obj->GetInstanceId(), GetId(), GetInstanceId());
+        return;
+    }
 
     obj->SetDestroyedObject(true);
     obj->CleanupsBeforeDelete(false);                            // remove or simplify at least cross referenced links
@@ -2823,7 +2840,25 @@ void Map::AddObjectToRemoveList(WorldObject* obj)
 
 void Map::AddObjectToSwitchList(WorldObject* obj, bool on)
 {
-    ASSERT(obj->GetMapId() == GetId() && obj->GetInstanceId() == GetInstanceId());
+    Map* objectMap = obj->FindMap();
+    if (objectMap != this)
+    {
+        TC_LOG_ERROR("maps", "Map::AddObjectToSwitchList: Object {} (type {}, map {}, instance {}) was submitted to wrong map {} (instance {}){}",
+            obj->GetGUID().ToString(), uint32(obj->GetTypeId()), obj->GetMapId(), obj->GetInstanceId(), GetId(), GetInstanceId(),
+            objectMap ? "" : "; object has no current map");
+
+        if (objectMap)
+            objectMap->AddObjectToSwitchList(obj, on);
+        return;
+    }
+
+    if (obj->GetMapId() != GetId() || obj->GetInstanceId() != GetInstanceId())
+    {
+        TC_LOG_ERROR("maps", "Map::AddObjectToSwitchList: Object {} (type {}) has inconsistent location map {} instance {}, current map {} instance {}",
+            obj->GetGUID().ToString(), uint32(obj->GetTypeId()), obj->GetMapId(), obj->GetInstanceId(), GetId(), GetInstanceId());
+        return;
+    }
+
     // i_objectsToSwitch is iterated only in Map::RemoveAllObjectsInRemoveList() and it uses
     // the contained objects only if GetTypeId() == TYPEID_UNIT , so we can return in all other cases
     if (obj->GetTypeId() != TYPEID_UNIT)

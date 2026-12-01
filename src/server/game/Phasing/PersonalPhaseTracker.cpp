@@ -107,7 +107,7 @@ void PlayerPersonalPhasesTracker::SetGridUnloaded(uint32 gridId)
 void PlayerPersonalPhasesTracker::DespawnPhase(Map* map, PersonalPhaseSpawns& spawns)
 {
     for (WorldObject* obj : spawns.Objects)
-        map->AddObjectToRemoveList(obj);
+        obj->AddObjectToRemoveList();
 
     spawns.Objects.clear();
     spawns.Grids.clear();
@@ -172,8 +172,8 @@ void MultiPersonalPhaseTracker::RegisterTrackedObject(uint32 phaseId, ObjectGuid
 
 void MultiPersonalPhaseTracker::UnregisterTrackedObject(WorldObject* object)
 {
-    if (PlayerPersonalPhasesTracker* playerTracker = Trinity::Containers::MapGetValuePtr(_playerData, object->GetPhaseShift().GetPersonalGuid()))
-        playerTracker->UnregisterTrackedObject(object);
+    for (auto& [_, playerTracker] : _playerData)
+        playerTracker.UnregisterTrackedObject(object);
 }
 
 void MultiPersonalPhaseTracker::OnOwnerPhaseChanged(WorldObject const* phaseOwner, NGridType* grid, Map* map)
