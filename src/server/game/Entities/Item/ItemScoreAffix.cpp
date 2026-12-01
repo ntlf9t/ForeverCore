@@ -10,7 +10,6 @@
 #include "ItemTemplate.h"
 #include "Log.h"
 #include "Player.h"
-#include "PlayerMode.h"
 #include "Random.h"
 
 #include <algorithm>
@@ -324,7 +323,7 @@ namespace
 
 bool ItemScoreAffix::RerollChaos(Player* owner, Item* item)
 {
-    if (!owner || !item || !PlayerMode::IsLone(owner))
+    if (!owner || !item)
         return false;
 
     ItemTemplate const* proto = item->GetTemplate();
@@ -372,7 +371,7 @@ bool ItemScoreAffix::RerollChaos(Player* owner, Item* item)
 
 bool ItemScoreAffix::RerollStyle(Player* owner, Item* item)
 {
-    if (!owner || !item || !PlayerMode::IsLone(owner))
+    if (!owner || !item)
         return false;
 
     ItemTemplate const* proto = item->GetTemplate();
@@ -428,7 +427,7 @@ bool ItemScoreAffix::RerollStyle(Player* owner, Item* item)
 
 void ItemScoreAffix::Apply(Player* owner, Item* item)
 {
-    if (!owner || !item || !PlayerMode::IsLone(owner))
+    if (!owner || !item)
         return;
 
     if (!sConfigMgr->GetBoolDefault("ItemScore.Enable", true))
@@ -553,27 +552,6 @@ void ItemScoreAffix::Migrate(Player* owner, Item* item)
 {
     if (!item)
         return;
-
-    if (!PlayerMode::IsLone(owner))
-    {
-        if (uint32 const score = GetScore(item))
-        {
-            for (uint32 i = 0; i < AffixSlotCount; ++i)
-            {
-                item->SetEnchantment(AFFIX_SLOTS[i], 0, 0, 0);
-                SetLineBudget(item, i, 0);
-            }
-            if (item->GetEnchantmentId(SCORE_ENCHANTMENT_SLOT) == SCORE_ENCHANT_BASE + score)
-                item->SetEnchantment(SCORE_ENCHANTMENT_SLOT, 0, 0, 0);
-            if (item->GetEnchantmentId(BONUS_ENCHANTMENT_SLOT) >= SCORE_ENCHANT_BASE)
-                item->SetEnchantment(BONUS_ENCHANTMENT_SLOT, 0, 0, 0);
-            if (item->GetEnchantmentId(PERM_ENCHANTMENT_SLOT) >= SCORE_ENCHANT_BASE)
-                item->SetEnchantment(PERM_ENCHANTMENT_SLOT, 0, 0, 0);
-            if (owner)
-                item->SetState(ITEM_CHANGED, owner);
-        }
-        return;
-    }
 
     // 旧数据迁移：把 charges/duration 里的预算移到独立表，并清掉客户端显示的“次数”
     for (uint32 i = 0; i < AffixSlotCount; ++i)
@@ -711,7 +689,7 @@ void ItemScoreAffix::MigrateAll(Player* owner)
 
 void ItemScoreAffix::Reroll(Player* owner, Item* item, bool maxScore)
 {
-    if (!owner || !item || !PlayerMode::IsLone(owner))
+    if (!owner || !item)
         return;
 
     ItemTemplate const* proto = item->GetTemplate();
@@ -904,7 +882,7 @@ uint32 ItemScoreAffix::GetBudget(Player* owner, Item const* item)
 
 void ItemScoreAffix::RerollLine(Player* owner, Item* item, uint32 index)
 {
-    if (!owner || !item || index >= AffixSlotCount || !PlayerMode::IsLone(owner))
+    if (!owner || !item || index >= AffixSlotCount)
         return;
 
     ItemTemplate const* proto = item->GetTemplate();

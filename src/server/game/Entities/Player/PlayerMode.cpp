@@ -5,7 +5,6 @@
 #include "DB2Stores.h"
 #include "DatabaseEnv.h"
 #include "Item.h"
-#include "ItemScoreAffix.h"
 #include "Guild.h"
 #include "Log.h"
 #include "PhasingHandler.h"
@@ -568,7 +567,6 @@ namespace PlayerMode
         Save(player);
         ApplyAuras(player);
         ApplyPhasing(player);
-        ItemScoreAffix::MigrateAll(player);
         reason = "已退出孤勇模式：可以组队和交易，永久保留孤勇增伤 +30%、孤勇生命 +30%，之后重生不再增加。";
         return true;
     }

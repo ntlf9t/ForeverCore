@@ -3702,15 +3702,15 @@ void SpellMgr::LoadClassicTwinChannels()
     TC_LOG_INFO("server.loading", ">> Loaded {} classic twin channels in {} ms", count, GetMSTimeDiffToNow(oldMSTime));
 }
 
-// Classic 1.60: effects the client reworked into another aura or modifier operation, or whose school mask / class mask is not the vanilla one (table
-// classic_spell_effect, written by tools/classic_spell_values/gen_spell_effects.py or by hand): the aura, the misc value and, when it is not all zero, the class mask
-// replace the client's, so the vanilla value (classic_spell_value) can be taken across. Runs before LoadClassicSpellValues, which matches on them.
+// Classic 1.60: effects the client reworked into another operation, aura or targeting mode, or whose school mask / class mask is not the vanilla one (table
+// classic_spell_effect, written by tools/classic_spell_values/gen_spell_effects.py or by hand): the selected properties replace the client's, so the
+// vanilla value (classic_spell_value) can be taken across. Runs before LoadClassicSpellValues, which matches on them.
 void SpellMgr::LoadClassicSpellEffects()
 {
     uint32 oldMSTime = getMSTime();
 
-    //                                               0         1             2           3           4           5           6           7
-    QueryResult result = WorldDatabase.Query("SELECT spell_id, effect_index, apply_aura, misc_value, class_mask0, class_mask1, class_mask2, class_mask3 FROM classic_spell_effect");
+    //                                               0         1             2      3           4                 5           6           7           8           9          10
+    QueryResult result = WorldDatabase.Query("SELECT spell_id, effect_index, effect, apply_aura, apply_aura_period, misc_value, class_mask0, class_mask1, class_mask2, class_mask3, copy_targets_from FROM classic_spell_effect");
     if (!result)
     {
         TC_LOG_INFO("server.loading", ">> Loaded 0 classic spell effects. DB table `classic_spell_effect` is empty.");
@@ -3723,12 +3723,15 @@ void SpellMgr::LoadClassicSpellEffects()
         Field* fields = result->Fetch();
         uint32 const spellId = fields[0].GetUInt32();
         uint8 const effectIndex = fields[1].GetUInt8();
+        int32 const replacementEffect = fields[2].GetInt32();
+        int32 const applyAuraPeriod = fields[4].GetInt32();
+        int16 const copyTargetsFrom = fields[10].GetInt16();
 
         auto range = _GetSpellInfo(spellId);
         if (range.begin() == range.end())
             continue;   // a vanilla spell this client does not have
 
-        flag128 const mask(fields[4].GetUInt32(), fields[5].GetUInt32(), fields[6].GetUInt32(), fields[7].GetUInt32());
+        flag128 const mask(fields[6].GetUInt32(), fields[7].GetUInt32(), fields[8].GetUInt32(), fields[9].GetUInt32());
         for (SpellInfo const& constInfo : range)
         {
             if (constInfo.GetEffects().size() <= effectIndex)
@@ -3736,12 +3739,37 @@ void SpellMgr::LoadClassicSpellEffects()
                 TC_LOG_ERROR("server.loading", "classic_spell_effect: spell {} has no effect {}", spellId, uint32(effectIndex));
                 continue;
             }
+            if (replacementEffect >= TOTAL_SPELL_EFFECTS)
+            {
+                TC_LOG_ERROR("server.loading", "classic_spell_effect: spell {} effect {} has invalid replacement effect {}",
+                    spellId, uint32(effectIndex), replacementEffect);
+                continue;
+            }
+            if (copyTargetsFrom >= int16(constInfo.GetEffects().size()))
+            {
+                TC_LOG_ERROR("server.loading", "classic_spell_effect: spell {} effect {} cannot copy targets from missing effect {}",
+                    spellId, uint32(effectIndex), int32(copyTargetsFrom));
+                continue;
+            }
 
             SpellEffectInfo& effect = const_cast<SpellEffectInfo&>(constInfo.GetEffect(SpellEffIndex(effectIndex)));
-            effect.ApplyAuraName = AuraType(fields[2].GetUInt16());
-            effect.MiscValue = fields[3].GetInt32();
+            if (replacementEffect >= 0)
+                effect.Effect = SpellEffects(replacementEffect);
+            effect.ApplyAuraName = AuraType(fields[3].GetUInt16());
+            if (applyAuraPeriod >= 0)
+                effect.ApplyAuraPeriod = uint32(applyAuraPeriod);
+            effect.MiscValue = fields[5].GetInt32();
             if (mask)
                 effect.SpellClassMask = mask;
+            if (copyTargetsFrom >= 0)
+            {
+                SpellEffectInfo const& source = constInfo.GetEffect(SpellEffIndex(copyTargetsFrom));
+                effect.TargetA = source.TargetA;
+                effect.TargetB = source.TargetB;
+                effect.TargetARadiusEntry = source.TargetARadiusEntry;
+                effect.TargetBRadiusEntry = source.TargetBRadiusEntry;
+                effect.ImplicitTargetConditions = source.ImplicitTargetConditions;
+            }
             ++count;
         }
     } while (result->NextRow());

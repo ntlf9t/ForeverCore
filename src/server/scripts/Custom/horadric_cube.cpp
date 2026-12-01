@@ -17,7 +17,6 @@
 #include "Item.h"
 #include "PhasingHandler.h"
 #include "Player.h"
-#include "PlayerMode.h"
 #include "ScriptedCreature.h"
 #include "ScriptedGossip.h"
 #include "ScriptMgr.h"
@@ -95,9 +94,6 @@ public:
 
     bool OnGossipHello(Player* player) override
     {
-        if (!PlayerMode::IsLone(player))
-            return false;
-
         TC_LOG_INFO("server.loading", ">> CUBE gossip hello: npcflags={} entry={}", me->GetNpcFlags(), me->GetEntry());
         ShowMainMenu(player, me->GetGUID());
         return true;
@@ -105,12 +101,6 @@ public:
 
     bool OnGossipSelect(Player* player, uint32 /*menuId*/, uint32 action) override
     {
-        if (!PlayerMode::IsLone(player))
-        {
-            CloseGossipMenuFor(player);
-            return true;
-        }
-
         player->PlayerTalkClass->ClearMenus();
 
         switch (action)
@@ -169,12 +159,6 @@ public:
 
     bool OnUse(Player* player, Item* item, SpellCastTargets const& /*targets*/, ObjectGuid /*castId*/) override
     {
-        if (!PlayerMode::IsLone(player))
-        {
-            ChatHandler(player->GetSession()).SendSysMessage("赫拉迪克方块仅在孤勇位面生效。");
-            return true;
-        }
-
         TC_LOG_INFO("server.loading", ">> CUBE OnUse item={} scriptId={}", item->GetEntry(), item->GetScriptId());
 
         // 传送点与 world.creature 里预放的 950000 方块 NPC 坐标一一对应

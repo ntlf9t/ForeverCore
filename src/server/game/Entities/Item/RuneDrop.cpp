@@ -4,7 +4,6 @@
 #include "Creature.h"
 #include "Item.h"
 #include "Player.h"
-#include "PlayerMode.h"
 #include "Random.h"
 #include "WorldSession.h"
 
@@ -30,7 +29,7 @@ namespace
 
 void RuneDrop::OnCreatureKilled(Creature* creature, Player* looter)
 {
-    if (!creature || !looter || !PlayerMode::IsLone(looter))
+    if (!creature || !looter)
         return;
 
     CreatureTemplate const* proto = creature->GetCreatureTemplate();

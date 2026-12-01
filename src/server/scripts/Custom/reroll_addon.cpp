@@ -20,7 +20,6 @@
 #include "Item.h"
 #include "ItemScoreAffix.h"
 #include "Player.h"
-#include "PlayerMode.h"
 #include "ScriptMgr.h"
 #include "WorldSession.h"
 
@@ -165,7 +164,7 @@ namespace
 
     bool CanReroll(Player* player, Item* item)
     {
-        if (!player || !PlayerMode::IsLone(player))
+        if (!player)
             return false;
 
         ItemTemplate const* proto = item->GetTemplate();
@@ -434,12 +433,6 @@ namespace
 
     void HandleProtocol(Player* player, std::string const& msg)
     {
-        if (!PlayerMode::IsLone(player))
-        {
-            Reply(player, "err;loneonly");
-            return;
-        }
-
         std::vector<std::string> parts;
         std::stringstream ss(msg);
         std::string token;
