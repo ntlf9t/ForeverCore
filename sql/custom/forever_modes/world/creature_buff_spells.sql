@@ -72,12 +72,17 @@ SET @hid = (SELECT IFNULL(MAX(Id), 0) FROM hotfixes.hotfix_data);
 DELETE FROM hotfixes.hotfix_data
  WHERE (TableHash = 1187407512 AND RecordId BETWEEN 930001 AND 930030)
     OR (TableHash = 3322146344 AND RecordId BETWEEN 930001 AND 930030)
-    OR (TableHash = 4030871717 AND RecordId BETWEEN 2930011 AND 2930322);
+    OR (TableHash = 4030871717 AND RecordId BETWEEN 2930011 AND 2930322)
+    OR (TableHash IN (4096770149,3689412649,1720692227,501138918) AND RecordId BETWEEN 930001 AND 930030);
 
 DELETE FROM hotfixes.spell_name   WHERE ID BETWEEN 930001 AND 930030;
 DELETE FROM hotfixes.spell_name_locale WHERE ID BETWEEN 930001 AND 930030 AND locale = 'zhCN';
 DELETE FROM hotfixes.spell_misc   WHERE ID BETWEEN 930001 AND 930030;
 DELETE FROM hotfixes.spell_effect WHERE SpellID BETWEEN 930001 AND 930030;
+DELETE FROM hotfixes.spell_aura_options WHERE ID BETWEEN 930001 AND 930030;
+DELETE FROM hotfixes.spell_categories WHERE ID BETWEEN 930001 AND 930030;
+DELETE FROM hotfixes.spell_interrupts WHERE ID BETWEEN 930001 AND 930030;
+DELETE FROM hotfixes.spell_levels WHERE ID BETWEEN 930001 AND 930030;
 
 INSERT INTO hotfixes.spell_name (ID, Name, VerifiedBuild)
 SELECT sid, name, 70938 FROM world.tmp_crb_spell;
@@ -126,6 +131,22 @@ UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 134811 WHERE ID = 930028;  
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 135824 WHERE ID = 930029;                  -- Fire Nova
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 133951 WHERE ID = 930030;                  -- 宝藏
 
+INSERT INTO hotfixes.spell_aura_options
+  (ID,DifficultyID,CumulativeAura,ProcCategoryRecovery,ProcChance,ProcCharges,SpellProcsPerMinuteID,ProcTypeMask1,ProcTypeMask2,SpellID,VerifiedBuild)
+SELECT sid,0,0,0,101,0,0,0,0,sid,70938 FROM world.tmp_crb_spell;
+
+INSERT INTO hotfixes.spell_categories
+  (ID,DifficultyID,Category,DefenseType,DiminishType,DispelType,Mechanic,PreventionType,StartRecoveryCategory,ChargeCategory,SpellID,VerifiedBuild)
+SELECT sid,0,0,0,0,0,0,0,0,0,sid,70938 FROM world.tmp_crb_spell;
+
+INSERT INTO hotfixes.spell_interrupts
+  (ID,DifficultyID,InterruptFlags,AuraInterruptFlags1,AuraInterruptFlags2,ChannelInterruptFlags1,ChannelInterruptFlags2,SpellID,VerifiedBuild)
+SELECT sid,0,0,0,0,0,0,sid,70938 FROM world.tmp_crb_spell;
+
+INSERT INTO hotfixes.spell_levels
+  (ID,DifficultyID,MaxLevel,MaxPassiveAuraLevel,BaseLevel,SpellLevel,SpellID,VerifiedBuild)
+SELECT sid,0,0,0,0,1,sid,70938 FROM world.tmp_crb_spell;
+
 -- 第一个效果
 INSERT INTO hotfixes.spell_effect
   (ID, SpellID, DifficultyID, EffectIndex, Effect, EffectAura, EffectBasePoints, EffectRealPointsPerLevel,
@@ -158,6 +179,15 @@ INSERT INTO hotfixes.hotfix_data (Id, UniqueId, TableHash, RecordId, Status, Ver
 SELECT @hid := @hid + 1, @hid, 4030871717, 2930000 + (sid - 930000) * 10 + 2, 1, 70938
 FROM world.tmp_crb_spell
 WHERE aura2 IS NOT NULL;
+
+INSERT INTO hotfixes.hotfix_data (Id, UniqueId, TableHash, RecordId, Status, VerifiedBuild)
+SELECT @hid := @hid + 1, @hid, 4096770149, sid, 1, 70938 FROM world.tmp_crb_spell;
+INSERT INTO hotfixes.hotfix_data (Id, UniqueId, TableHash, RecordId, Status, VerifiedBuild)
+SELECT @hid := @hid + 1, @hid, 3689412649, sid, 1, 70938 FROM world.tmp_crb_spell;
+INSERT INTO hotfixes.hotfix_data (Id, UniqueId, TableHash, RecordId, Status, VerifiedBuild)
+SELECT @hid := @hid + 1, @hid, 1720692227, sid, 1, 70938 FROM world.tmp_crb_spell;
+INSERT INTO hotfixes.hotfix_data (Id, UniqueId, TableHash, RecordId, Status, VerifiedBuild)
+SELECT @hid := @hid + 1, @hid, 501138918, sid, 1, 70938 FROM world.tmp_crb_spell;
 
 SELECT COUNT(*) AS spells FROM hotfixes.spell_name WHERE ID BETWEEN 930001 AND 930030;
 SELECT COUNT(*) AS effects FROM hotfixes.spell_effect WHERE SpellID BETWEEN 930001 AND 930030;

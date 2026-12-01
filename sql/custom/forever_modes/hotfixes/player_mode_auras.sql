@@ -6,11 +6,16 @@ SET NAMES utf8mb4;
 
 DELETE FROM hotfixes.hotfix_data WHERE (TableHash=1187407512 AND RecordId BETWEEN 931001 AND 931006)
    OR (TableHash=3322146344 AND RecordId BETWEEN 931001 AND 931006)
-   OR (TableHash=4030871717 AND RecordId BETWEEN 2933001 AND 2933006);
+   OR (TableHash=4030871717 AND RecordId BETWEEN 2933001 AND 2933006)
+   OR (TableHash IN (4096770149,3689412649,1720692227,501138918) AND RecordId BETWEEN 931001 AND 931006);
 DELETE FROM hotfixes.spell_name WHERE ID BETWEEN 931001 AND 931006;
 DELETE FROM hotfixes.spell_name_locale WHERE ID BETWEEN 931001 AND 931006 AND locale='zhCN';
 DELETE FROM hotfixes.spell_misc WHERE ID BETWEEN 931001 AND 931006;
 DELETE FROM hotfixes.spell_effect WHERE ID BETWEEN 2933001 AND 2933006;
+DELETE FROM hotfixes.spell_aura_options WHERE ID BETWEEN 931001 AND 931006;
+DELETE FROM hotfixes.spell_categories WHERE ID BETWEEN 931001 AND 931006;
+DELETE FROM hotfixes.spell_interrupts WHERE ID BETWEEN 931001 AND 931006;
+DELETE FROM hotfixes.spell_levels WHERE ID BETWEEN 931001 AND 931006;
 
 INSERT INTO hotfixes.spell_name (ID,Name,VerifiedBuild) VALUES
 (931001,'孤勇者',70938);
@@ -41,6 +46,19 @@ UPDATE hotfixes.spell_misc SET Attributes1 = Attributes1 - 2147483648 WHERE ID =
 
 DROP TABLE hotfixes.tmp_lone_spell_misc;
 
+INSERT INTO hotfixes.spell_aura_options
+  (ID,DifficultyID,CumulativeAura,ProcCategoryRecovery,ProcChance,ProcCharges,SpellProcsPerMinuteID,ProcTypeMask1,ProcTypeMask2,SpellID,VerifiedBuild)
+VALUES (931001,0,0,0,101,0,0,0,0,931001,70938);
+INSERT INTO hotfixes.spell_categories
+  (ID,DifficultyID,Category,DefenseType,DiminishType,DispelType,Mechanic,PreventionType,StartRecoveryCategory,ChargeCategory,SpellID,VerifiedBuild)
+VALUES (931001,0,0,0,0,0,0,0,0,0,931001,70938);
+INSERT INTO hotfixes.spell_interrupts
+  (ID,DifficultyID,InterruptFlags,AuraInterruptFlags1,AuraInterruptFlags2,ChannelInterruptFlags1,ChannelInterruptFlags2,SpellID,VerifiedBuild)
+VALUES (931001,0,0,0,0,0,0,931001,70938);
+INSERT INTO hotfixes.spell_levels
+  (ID,DifficultyID,MaxLevel,MaxPassiveAuraLevel,BaseLevel,SpellLevel,SpellID,VerifiedBuild)
+VALUES (931001,0,0,0,0,1,931001,70938);
+
 INSERT INTO hotfixes.spell_effect
   (ID,SpellID,DifficultyID,EffectIndex,Effect,EffectAura,EffectBasePoints,EffectRealPointsPerLevel,
    EffectMiscValue1,EffectMiscValue2,ImplicitTarget1,ImplicitTarget2,EffectAmplitude,Coefficient,
@@ -59,6 +77,10 @@ INSERT INTO hotfixes.hotfix_data (Id,UniqueId,TableHash,RecordId,Status,Verified
 (@hid := @hid + 1, @hid, 4030871717, 2933002, 1, 70938),
 (@hid := @hid + 1, @hid, 4030871717, 2933003, 1, 70938),
 (@hid := @hid + 1, @hid, 4030871717, 2933004, 1, 70938),
-(@hid := @hid + 1, @hid, 4030871717, 2933005, 1, 70938);
+(@hid := @hid + 1, @hid, 4030871717, 2933005, 1, 70938),
+(@hid := @hid + 1, @hid, 4096770149, 931001, 1, 70938),
+(@hid := @hid + 1, @hid, 3689412649, 931001, 1, 70938),
+(@hid := @hid + 1, @hid, 1720692227, 931001, 1, 70938),
+(@hid := @hid + 1, @hid, 501138918, 931001, 1, 70938);
 
 SELECT ID,Name FROM hotfixes.spell_name WHERE ID BETWEEN 931001 AND 931006;
