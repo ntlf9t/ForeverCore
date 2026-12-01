@@ -25,6 +25,7 @@ namespace
 {
     constexpr float DUNGEON_PORTAL_ENTER_RANGE = 15.0f;
     constexpr float DUNGEON_PORTAL_LEAVE_RANGE = 25.0f;
+    constexpr uint32 DUNGEON_PORTAL_CHECK_INTERVAL = 250;
 
     constexpr uint32 SPELL_GLASS_DAMAGE = 931001;  // aura 79  玻璃大炮：造成伤害 +30%
     constexpr uint32 SPELL_GLASS_TAKEN  = 931002;  // aura 87  玻璃大炮：受到伤害 +30%
@@ -251,7 +252,7 @@ namespace PlayerMode
             std::lock_guard<std::mutex> lock(_modeMutex);
             Data& data = _modes[player->GetGUID()];
             data.portalCheckTimer += diff;
-            if (data.portalCheckTimer < 500)
+            if (data.portalCheckTimer < DUNGEON_PORTAL_CHECK_INTERVAL)
                 return;
 
             data.portalCheckTimer = 0;
