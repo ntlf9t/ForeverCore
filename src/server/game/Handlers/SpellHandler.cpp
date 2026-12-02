@@ -43,6 +43,7 @@
 #include "SpellCastRequest.h"
 #include "SpellMgr.h"
 #include "SpellPackets.h"
+#include "PlayerMode.h"
 #include "TemporarySummon.h"
 #include "TotemPackets.h"
 #include "World.h"
@@ -293,6 +294,8 @@ void WorldSession::HandleCancelAuraOpcode(WorldPackets::Spells::CancelAura& canc
         return;
 
     _player->RemoveOwnedAura(cancelAura.SpellID, cancelAura.CasterGUID, 0, AURA_REMOVE_BY_CANCEL);
+    if (cancelAura.SpellID == PlayerMode::SPELL_LONE_VISITOR)
+        PlayerMode::LeaveLoneVisit(_player, false);
 }
 
 void WorldSession::HandlePetCancelAuraOpcode(WorldPackets::Spells::PetCancelAura& packet)

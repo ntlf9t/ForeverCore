@@ -191,6 +191,26 @@ namespace PlayerMode
             return;
         }
 
+        if (IsVisitor(player))
+        {
+            if (IsDungeonPortal(player, DUNGEON_PORTAL_ENTER_RANGE))
+            {
+                {
+                    std::lock_guard<std::mutex> lock(_modeMutex);
+                    _modes[player->GetGUID()].nearDungeonPortal = true;
+                }
+                if (player->GetPhaseShift().HasPhase(LonePhaseId))
+                    PhasingHandler::RemovePhase(player, LonePhaseId, false);
+                PhasingHandler::OnMapChange(player);
+                PhasingHandler::OnAreaChange(player);
+                PhasingHandler::OnConditionChange(player);
+                return;
+            }
+
+            PhasingHandler::SetExclusivePhase(player, LonePhaseId, true);
+            return;
+        }
+
         if (IsLone(player))
         {
             if (IsDungeonPortal(player, DUNGEON_PORTAL_ENTER_RANGE))
@@ -230,7 +250,8 @@ namespace PlayerMode
 
     void UpdatePortalPhasing(Player* player, uint32 diff)
     {
-        if (!player || !IsLone(player) || !player->GetMap() || !player->GetMap()->IsWorldMap())
+        if (!player || (!IsLone(player) && !IsVisitor(player))
+            || !player->GetMap() || !player->GetMap()->IsWorldMap())
             return;
 
         bool currentlyNear = false;
@@ -524,6 +545,50 @@ namespace PlayerMode
     bool IsLone(Player* player)
     {
         return Get(player).lone;
+    }
+
+    bool IsVisitor(Player* player)
+    {
+        return player && player->HasAura(SPELL_LONE_VISITOR);
+    }
+
+    bool VisitLone(Player* player, std::string& reason)
+    {
+        if (!player)
+        {
+            reason = "无法找到玩家";
+            return false;
+        }
+        if (IsLone(player))
+        {
+            reason = "孤勇玩家不能添加拜访者效果";
+            return false;
+        }
+        if (IsVisitor(player))
+        {
+            reason = "你已经是孤勇拜访者";
+            return false;
+        }
+
+        if (Aura* aura = player->AddAura(SPELL_LONE_VISITOR, player))
+        {
+            aura->SetMaxDuration(-1);
+            aura->SetDuration(-1);
+        }
+        ApplyPhasing(player);
+        reason = "已进入孤勇拜访者位面，不继承任何孤勇光环效果。";
+        return true;
+    }
+
+    bool LeaveLoneVisit(Player* player, bool removeAura)
+    {
+        if (!player)
+            return false;
+
+        if (removeAura)
+            player->RemoveAurasDueToSpell(SPELL_LONE_VISITOR);
+        ApplyPhasing(player);
+        return true;
     }
 
     bool IsLoneCharacter(ObjectGuid const& guid)

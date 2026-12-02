@@ -863,9 +863,12 @@ bool WorldObject::CanSeeOrDetect(WorldObject const* obj, CanSeeOrDetectExtraArgs
     bool const loneTarget = targetOwner && PlayerMode::IsLone(const_cast<Player*>(targetOwner));
     bool const botViewer = viewerOwner && viewerOwner->GetSession() && viewerOwner->GetSession()->IsBot();
     bool const botTarget = targetOwner && targetOwner->GetSession() && targetOwner->GetSession()->IsBot();
+    bool const loneVisitor = viewerOwner && PlayerMode::IsVisitor(const_cast<Player*>(viewerOwner));
+    bool const loneVisitorTarget = targetOwner && PlayerMode::IsVisitor(const_cast<Player*>(targetOwner));
+    bool const crossLoneVisitor = (loneViewer && loneVisitorTarget) || (loneTarget && loneVisitor);
     bool const worldMapIsolation = GetMap() && GetMap()->IsWorldMap();
     if ((botViewer && loneTarget) || (botTarget && loneViewer)
-        || (worldMapIsolation && viewerOwner && targetOwner && loneViewer != loneTarget))
+        || (worldMapIsolation && viewerOwner && targetOwner && loneViewer != loneTarget && !crossLoneVisitor))
         return false;
 
     Player const* viewer = ToPlayer();
@@ -876,6 +879,8 @@ bool WorldObject::CanSeeOrDetect(WorldObject const* obj, CanSeeOrDetectExtraArgs
 
     // GM 模式：无视孤勇位面的相位隔离，GM 可以看到孤勇玩家及其个人位面中的对象
     bool ignorePhaseShift = args.IgnorePhaseShift;
+    if (crossLoneVisitor)
+        ignorePhaseShift = true;
     if (!ignorePhaseShift && viewer && viewer->IsGameMaster() && obj->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
         ignorePhaseShift = true;
 

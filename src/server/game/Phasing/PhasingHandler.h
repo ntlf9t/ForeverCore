@@ -67,6 +67,7 @@ public:
 
     static void ResetPhaseShift(WorldObject* object);
     static void SetExclusivePhase(WorldObject* object, uint32 phaseId, bool updateVisibility);
+    static void SetExclusivePhase(WorldObject* object, uint32 phaseId, ObjectGuid const& personalGuid, bool updateVisibility);
     static void InheritPhaseShift(WorldObject* target, WorldObject const* source);
 
     static void OnMapChange(WorldObject* object);

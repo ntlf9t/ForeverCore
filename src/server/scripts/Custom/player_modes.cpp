@@ -24,7 +24,7 @@ using namespace Trinity::ChatCommands;
 
 namespace
 {
-    char const* ModeUsage = "用法：.mode lone | leave | rebirth | info";
+    char const* ModeUsage = "用法：.mode lone | leave | rebirth | visit [player] | leavevisit [player] | info";
 
     void SendModeBuffData(Player* player)
     {
@@ -91,7 +91,7 @@ namespace
         handler->PSendSysMessage("重生流程中：%s", data.rebirthActive ? "是" : "否");
     }
 
-    bool HandleModeCommand(ChatHandler* handler, Optional<std::string> mode)
+    bool HandleModeCommand(ChatHandler* handler, Optional<std::string> mode, Optional<PlayerIdentifier> target)
     {
         Player* player = handler->GetSession()->GetPlayer();
         if (!player)
@@ -154,6 +154,46 @@ namespace
 
             handler->SendSysMessage(reason);
             SendModeBuffData(player);
+            return true;
+        }
+
+        if (value == "visit" || value == "拜访")
+        {
+            Player* visitor = player;
+            if (player->IsGameMaster() && target && target->IsConnected())
+                visitor = target->GetConnectedPlayer();
+            else if (target && target->IsConnected() && !player->IsGameMaster())
+            {
+                handler->SendSysMessage("普通玩家只能给自己添加孤勇拜访者效果。");
+                handler->SetSentErrorMessage(true);
+                return false;
+            }
+
+            if (!PlayerMode::VisitLone(visitor, reason))
+            {
+                handler->PSendSysMessage("无法拜访孤勇位面：%s", reason.c_str());
+                handler->SetSentErrorMessage(true);
+                return false;
+            }
+
+            handler->SendSysMessage(reason);
+            return true;
+        }
+
+        if (value == "leavevisit" || value == "取消拜访")
+        {
+            Player* visitor = player;
+            if (player->IsGameMaster() && target && target->IsConnected())
+                visitor = target->GetConnectedPlayer();
+            else if (target && target->IsConnected() && !player->IsGameMaster())
+            {
+                handler->SendSysMessage("普通玩家只能删除自己的孤勇拜访者效果。");
+                handler->SetSentErrorMessage(true);
+                return false;
+            }
+
+            PlayerMode::LeaveLoneVisit(visitor);
+            handler->SendSysMessage("已移除孤勇拜访者效果并返回普通位面。");
             return true;
         }
 

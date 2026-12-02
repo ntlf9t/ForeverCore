@@ -20,6 +20,7 @@ class Player;
 namespace PlayerMode
 {
     constexpr uint32 LonePhaseId = 65000;
+    constexpr uint32 SPELL_LONE_VISITOR = 931007;
 
     struct Data
     {
@@ -51,6 +52,9 @@ namespace PlayerMode
     bool IsNearDungeonPortal(Player* player);
 
     bool IsLone(Player* player);
+    bool IsVisitor(Player* player);
+    bool VisitLone(Player* player, std::string& reason);
+    bool LeaveLoneVisit(Player* player, bool removeAura = true);
     bool IsLoneCharacter(ObjectGuid const& guid);
     bool IsRebirthActive(Player* player);
 

@@ -274,9 +274,14 @@ void PhasingHandler::ResetPhaseShift(WorldObject* object)
 
 void PhasingHandler::SetExclusivePhase(WorldObject* object, uint32 phaseId, bool updateVisibility)
 {
+    SetExclusivePhase(object, phaseId, object->GetGUID(), updateVisibility);
+}
+
+void PhasingHandler::SetExclusivePhase(WorldObject* object, uint32 phaseId, ObjectGuid const& personalGuid, bool updateVisibility)
+{
     PhaseShift const& current = object->GetPhaseShift();
     if (current.HasPhase(phaseId) && current.GetPhases().size() == 1
-        && (!IsPersonalPhase(phaseId) || current.GetPersonalGuid() == object->GetGUID()))
+        && (!IsPersonalPhase(phaseId) || current.GetPersonalGuid() == personalGuid))
         return;
 
     ControlledUnitVisitor visitor(object);
@@ -284,7 +289,7 @@ void PhasingHandler::SetExclusivePhase(WorldObject* object, uint32 phaseId, bool
     object->GetSuppressedPhaseShift().ClearPhases();
     bool changed = object->GetPhaseShift().AddPhase(phaseId, GetPhaseFlags(phaseId), nullptr);
     if (object->GetPhaseShift().PersonalReferences)
-        object->GetPhaseShift().PersonalGuid = object->GetGUID();
+        object->GetPhaseShift().PersonalGuid = personalGuid;
 
     if (Unit* unit = object->ToUnit())
     {
@@ -296,7 +301,7 @@ void PhasingHandler::SetExclusivePhase(WorldObject* object, uint32 phaseId, bool
             controlled->GetSuppressedPhaseShift().ClearPhases();
             bool controlledChanged = controlled->GetPhaseShift().AddPhase(phaseId, GetPhaseFlags(phaseId), nullptr);
             if (controlled->GetPhaseShift().PersonalReferences)
-                controlled->GetPhaseShift().PersonalGuid = unit->GetGUID();
+                controlled->GetPhaseShift().PersonalGuid = personalGuid;
             if (controlledChanged)
                 controlled->OnPhaseChange();
         });
@@ -414,7 +419,7 @@ void PhasingHandler::OnAreaChange(WorldObject* object)
     }
 
     Player* player = object->ToPlayer();
-    if (player && PlayerMode::IsLone(player)
+    if (player && (PlayerMode::IsLone(player) || PlayerMode::IsVisitor(player))
         && player->GetMap() && !player->GetMap()->IsDungeon()
         && !PlayerMode::IsNearDungeonPortal(player))
     {
