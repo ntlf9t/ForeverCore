@@ -5458,8 +5458,8 @@ Result API::enter_area_trigger(uint32 area_trigger_id)
 }
 
 // Mirrors WorldSession::SendSpiritResurrect (NPCHandler.cpp:290). Used by
-// State_Dead's spirit-healer path when corpse-run distance/level make a
-// real corpse-run impractical. applySickness=true applies the standard
+// State_Dead's spirit-healer path for open-world recovery and for
+// impractical instance corpse runs. applySickness=true applies the standard
 // resurrection sickness (level-scaled; none below 11), and DurabilityLossAll
 // matches the 25% gear hit a real spirit-healer rez incurs. We skip the
 // SpiritHealerActivate NPC validation Ã¢Â€Â” State_Dead has already chosen this
@@ -5472,13 +5472,13 @@ Result API::spirit_resurrect()
         TC_LOG_DEBUG("playerbot.api", "[API::spirit_resurrect] {} already alive Ã¢Â€Â” noop", p_->GetName());
         return Result::Ok;
     }
-    // Ensure the bot has released first; the spirit-healer flow assumes the
-    // ghost has already reached a graveyard. release_corpse is idempotent.
+    // The graveyard teleport is asynchronous. Resurrect only after the bot is
+    // a ghost and its release teleport has completed; otherwise ResurrectPlayer
+    // would revive it at the death location while RepopAtGraveyard is pending.
     if (!p_->HasPlayerFlag(PLAYER_FLAGS_GHOST))
-    {
-        p_->BuildPlayerRepop();
-        p_->RepopAtGraveyard();
-    }
+        return Result::Locked;
+    if (p_->IsBeingTeleported())
+        return Result::Locked;
     p_->ResurrectPlayer(0.5f, /*applySickness*/ true);
     p_->DurabilityLossAll(0.25f, true);
     // Clean up the corpse marker. SendSpiritResurrect calls SpawnCorpseBones

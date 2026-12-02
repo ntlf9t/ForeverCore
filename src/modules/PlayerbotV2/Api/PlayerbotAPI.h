@@ -353,12 +353,12 @@ public:
     // always_buffs: Playerbot.AlwaysBuffs. mask = kAlwaysMask* kinds on where the bot stands: add the aura rows of the BuffSet `set` (Bot/AlwaysBuffs.h) of an on kind the bot lacks, direct, no cast, and take off the rows of an off kind;
     // mask 0 takes every always-on aura off. Logs [always_buff] for what it changes.
     Result always_buffs(uint8 set, uint8 mask);
-    // spirit_resurrect: spirit-healer instant rez. Mirrors
-    // WorldSession::SendSpiritResurrect: ResurrectPlayer(0.5f, applySickness=true)
-    // + DurabilityLossAll(0.25f) + SpawnCorpseBones, then teleport to the
-    // graveyard nearest the corpse if it differs from the current location.
-    // Skips the spirit-healer NPC interaction (no NPC needed; we trust
-    // State_Dead's choice).
+    // spirit_resurrect: spirit-healer instant rez. Requires the release
+    // teleport to have completed so the bot is a ghost at the graveyard,
+    // then mirrors WorldSession::SendSpiritResurrect: ResurrectPlayer(0.5f,
+    // applySickness=true) + DurabilityLossAll(0.25f) + SpawnCorpseBones,
+    // with a final corpse-graveyard correction. Skips the spirit-healer NPC
+    // interaction (no NPC needed; we trust State_Dead's choice).
     Result spirit_resurrect();
     // Accept a pending resurrection request (Resurrection / Rebirth /
     // Soulstone). Returns Locked if no request is pending.

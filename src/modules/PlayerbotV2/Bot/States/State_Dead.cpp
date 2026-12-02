@@ -1,15 +1,15 @@
 ﻿// State_Dead — Bot has died. Auto-recovery picks between:
 //
 //   1. Corpse run (no resurrection sickness, slow): release the corpse to
-//      ghost form, walk back to the corpse, reclaim. The canonical
-//      human path; chosen for short corpse-to-graveyard distances and
-//      for L1-10 where sickness doesn't apply at all.
+//      ghost form, walk back to the corpse, reclaim. Used for practical
+//      in-instance recoveries, especially at low levels where sickness does
+//      not apply.
 //
 //   2. Spirit healer (instant alive at graveyard, with sickness +
-//      durability hit): chosen when the corpse run would be too long
-//      (> kSpiritHealerDistanceThreshold yards) for an L11+ bot. Saves
-//      fleet throughput at the cost of 10 minutes of -75% damage/healing
-//      and 25% durability.
+//      durability hit): always used in the open world, and for in-instance
+//      L11+ bots when the corpse run exceeds
+//      kSpiritHealerDistanceThreshold yards. Saves fleet throughput at the
+//      cost of 10 minutes of -75% damage/healing and 25% durability.
 //
 // Self-rez (Shaman Reincarnation, Druid Rebirth, Soulstone) is preferred
 // over both when available — class-specific resurrects bypass the
@@ -35,7 +35,7 @@ namespace Playerbot::States {
 
 namespace {
 
-// Threshold separating corpse-run from spirit-healer for L11+ bots.
+// Threshold separating corpse-run from spirit-healer for in-instance bots.
 // Ghost movement is ~10.5 y/s in flat terrain (basic 7 y/s walk * 1.5
 // ghost speed bonus). 600y → ~57s wall-clock — short enough that an L11+
 // bot eats less than 6 min equivalent of "if we'd taken sickness." Past
@@ -49,6 +49,10 @@ constexpr float kCorpseApproachRadius = 30.0f;
 
 bool ShouldUseSpiritHealer(BotSnapshotView const& s)
 {
+    // Open-world bots recover at the graveyard. Reclaiming a corpse would
+    // revive them in the camp that killed them and make them immediately
+    // vulnerable to the same enemies again.
+    if (!s.is_in_instance()) return true;
     // L1-10: no sickness regardless, so corpse-run is strictly cheaper.
     if (s.level() <= 10) return false;
     // No corpse yet (haven't released, or self-rezzed) — irrelevant decision.
@@ -645,9 +649,10 @@ void DispatchDead(BotAI& ai,
 
     // DMM-P1d: spirit-healer-vs-corpse-run decision, made HERE (post-release)
     // because only now is a corpse object live and corpse_to_graveyard_dist
-    // populated by the snapshot builder. ShouldUseSpiritHealer returns true
-    // for L11+ bots whose corpse run exceeds kSpiritHealerDistanceThreshold
-    // (600y) — too long to be worth the walk vs. the sickness hit. The
+    // populated by the snapshot builder. Open-world bots always use the
+    // spirit healer and remain at the graveyard. In-instance L11+ bots do so
+    // when their corpse run exceeds kSpiritHealerDistanceThreshold (600y) —
+    // too long to be worth the walk vs. the sickness hit. The
     // SpiritResurrect intent does ResurrectPlayer(0.5f, sickness=true),
     // durability hit, spawns bones and teleports to the corpse graveyard;
     // is_alive flips true next tick and the state demotes Dead→Idle.
