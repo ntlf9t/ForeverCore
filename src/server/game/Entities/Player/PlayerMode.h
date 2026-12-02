@@ -21,6 +21,7 @@ namespace PlayerMode
 {
     constexpr uint32 LonePhaseId = 65000;
     constexpr uint32 SPELL_LONE_VISITOR = 931007;
+    constexpr uint32 SPELL_SURVIVAL_MASTER = 931008;
 
     struct Data
     {
