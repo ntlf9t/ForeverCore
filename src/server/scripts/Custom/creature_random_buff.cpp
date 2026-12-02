@@ -243,11 +243,6 @@ public:
     {
         if (!player || !item)
             return false;
-        if (!PlayerMode::IsLone(player))
-        {
-            ChatHandler(player->GetSession()).SendSysMessage("污染卷轴仅在孤勇位面生效。");
-            return false;
-        }
 
         Unit* unit = targets.GetUnitTarget();
         if (!unit)
@@ -261,29 +256,21 @@ public:
         }
 
         CreatureRandomBuff::Info info;
-        if (CreatureRandomBuff::GetInfo(target->GetGUID(), info))
+        if (CreatureRandomBuff::GetInfo(target->GetGUID(), info) && info.treasure)
         {
-            if (info.dangerPercent >= 300)
-            {
-                ChatHandler(player->GetSession()).SendSysMessage("目标已经是蓝蛋。");
-                return false;
-            }
-            if (info.treasure)
-            {
-                ChatHandler(player->GetSession()).SendSysMessage("金蛋不能使用污染卷轴。");
-                return false;
-            }
+            ChatHandler(player->GetSession()).SendSysMessage("目标已经是金蛋。");
+            return false;
         }
 
-        if (!CreatureRandomBuff::ForceBlueEgg(target))
+        if (!CreatureRandomBuff::ForceGoldEgg(target))
         {
-            ChatHandler(player->GetSession()).SendSysMessage("污染卷轴生效失败。");
+            ChatHandler(player->GetSession()).SendSysMessage("金蛋卷轴生效失败。");
             return false;
         }
 
         uint32 count = 1;
         player->DestroyItemCount(item, count, true);
-        ChatHandler(player->GetSession()).SendSysMessage("目标已被污染成蓝蛋。");
+        ChatHandler(player->GetSession()).SendSysMessage("目标已经变成金蛋，原有随机词条保持不变。");
         return true;
     }
 };

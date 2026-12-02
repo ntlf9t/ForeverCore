@@ -22,8 +22,8 @@ CREATE TEMPORARY TABLE tmp_polluted_sparse AS
 SELECT * FROM `hotfixes`.`item_sparse` WHERE `ID` = 1199;
 UPDATE tmp_polluted_sparse
 SET `ID` = 9902010,
-    `Display` = '污染卷轴',
-    `Description` = '对选中的怪物使用，强制其变成蓝蛋。',
+    `Display` = '金蛋卷轴',
+    `Description` = '对选中的怪物使用，保留原有随机词条并追加金蛋状态。',
     `OverallQualityID` = 3,
     `ItemLevel` = 1,
     `RequiredLevel` = 0,
@@ -33,17 +33,26 @@ SET `ID` = 9902010,
 INSERT IGNORE INTO `hotfixes`.`item_sparse` SELECT * FROM tmp_polluted_sparse;
 DROP TEMPORARY TABLE tmp_polluted_sparse;
 
+UPDATE `hotfixes`.`item_sparse`
+SET `Display` = '金蛋卷轴',
+    `Description` = '对选中的怪物使用，保留原有随机词条并追加金蛋状态。'
+WHERE `ID` = 9902010;
+
 DELETE FROM `hotfixes`.`item_sparse_locale` WHERE `ID` = 9902010 AND `locale` = 'zhCN';
 INSERT IGNORE INTO `hotfixes`.`item_sparse_locale`
 (`ID`,`locale`,`Description_lang`,`Display3_lang`,`Display2_lang`,`Display1_lang`,`Display_lang`,`VerifiedBuild`)
-VALUES (9902010, 'zhCN', '对选中的怪物使用，强制其变成蓝蛋。', '', '', '', '污染卷轴', 70938);
+VALUES (9902010, 'zhCN', '对选中的怪物使用，保留原有随机词条并追加金蛋状态。', '', '', '', '金蛋卷轴', 70938);
 
 DELETE FROM `hotfixes`.`item_search_name` WHERE `ID` = 9902010;
 INSERT IGNORE INTO `hotfixes`.`item_search_name`
 (`ID`,`Display`,`OverallQualityID`,`ExpansionID`,`MinFactionID`,`MinReputation`,`AllowableClass`,
  `RequiredLevel`,`RequiredSkill`,`RequiredSkillRank`,`RequiredAbility`,`ItemLevel`,`Flags1`,`Flags2`,
  `Flags3`,`Flags4`,`Flags5`,`AllowableRace1`,`AllowableRace2`,`VerifiedBuild`)
-VALUES (9902010,'污染卷轴',3,0,0,0,-1,0,0,0,0,1,0,0,0,0,0,-1,-1,70938);
+VALUES (9902010,'金蛋卷轴',3,0,0,0,-1,0,0,0,0,1,0,0,0,0,0,-1,-1,70938);
+
+UPDATE `hotfixes`.`item_search_name`
+SET `Display` = '金蛋卷轴'
+WHERE `ID` = 9902010;
 
 DELETE FROM `hotfixes`.`item_effect` WHERE `ID` = 9902011;
 INSERT IGNORE INTO `hotfixes`.`item_effect`

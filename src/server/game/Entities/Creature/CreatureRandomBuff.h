@@ -46,6 +46,9 @@ namespace CreatureRandomBuff
     // 强制把目标怪变成蓝蛋（用于测试/卷轴）
     bool ForceBlueEgg(Creature* creature);
 
+    // 保留当前随机 Buff，只追加宝藏/金蛋状态
+    bool ForceGoldEgg(Creature* creature);
+
     // 掉落/经验/金币倍率，没有状态时返回 1.0
     float GetLootMultiplier(ObjectGuid guid);
 
