@@ -21,6 +21,7 @@
 
 #include "ScriptMgr.h"
 #include "Creature.h"
+#include "Loot.h"
 #include "ScriptedCreature.h"
 
 namespace
@@ -33,12 +34,14 @@ namespace
         SPELL_FEAR              = 26070,
         SPELL_CHILLNOVA         = 18099,
         SPELL_FROSTVOLLEY       = 8398,
-        SPELL_BOON_OF_LIFE      = 17179
+        SPELL_BOON_OF_LIFE      = 17179,
+        SPELL_RAS_BECOMES_HUMAN = 17186
     };
 
     enum ClassicRasMisc
     {
-        DISPLAY_ID_HUMAN        = 49
+        DISPLAY_ID_HUMAN        = 49,
+        ITEM_RAS_HUMAN_HEAD     = 13626
     };
 }
 
@@ -57,6 +60,7 @@ struct classic_boss_boss_ras_frostwhisper : public ScriptedAI
         _freezeTimer = 18000;
         _frostVolleyTimer = 24000;
         _fearTimer = 45000;
+        _mortal = false;
     }
 
     void Reset() override
@@ -68,8 +72,31 @@ struct classic_boss_boss_ras_frostwhisper : public ScriptedAI
 
     void SpellHitTarget(WorldObject* target, SpellInfo const* spellInfo) override
     {
-        if (target == me && spellInfo->Id == SPELL_BOON_OF_LIFE)
+        if (target == me && (spellInfo->Id == SPELL_BOON_OF_LIFE || spellInfo->Id == SPELL_RAS_BECOMES_HUMAN))
+        {
+            _mortal = true;
             me->SetDisplayId(DISPLAY_ID_HUMAN);
+        }
+    }
+
+    void JustDied(Unit* /*killer*/) override
+    {
+        if (!_mortal && !me->HasAura(SPELL_RAS_BECOMES_HUMAN))
+            return;
+
+        auto enableQuestHead = [](Loot* loot)
+        {
+            for (LootItem& item : loot->items)
+                if (item.itemid == ITEM_RAS_HUMAN_HEAD)
+                    item.conditions = {};
+        };
+
+        if (me->m_loot)
+            enableQuestHead(me->m_loot.get());
+
+        for (auto const& [guid, loot] : me->m_personalLoot)
+            if (loot)
+                enableQuestHead(loot.get());
     }
 
     void UpdateAI(uint32 diff) override
@@ -135,6 +162,7 @@ private:
     uint32 _fearTimer;
     uint32 _chillNovaTimer;
     uint32 _frostVolleyTimer;
+    bool _mortal;
 };
 
 void AddSC_classic_boss_ras_frostwhisper()
