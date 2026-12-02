@@ -229,7 +229,7 @@ public:
             PlayerMode::Save(player);
         }
 
-        if (PlayerMode::IsLone(player))
+        if (PlayerMode::IsLone(player) || PlayerMode::IsVisitor(player))
             PlayerMode::ApplyPhasing(player);
 
         SendModeBuffData(player);

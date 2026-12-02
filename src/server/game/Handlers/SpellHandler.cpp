@@ -293,8 +293,9 @@ void WorldSession::HandleCancelAuraOpcode(WorldPackets::Spells::CancelAura& canc
     if (!spellInfo->IsPositive() || spellInfo->IsPassive())
         return;
 
+    bool const wasVisitor = cancelAura.SpellID == PlayerMode::SPELL_LONE_VISITOR;
     _player->RemoveOwnedAura(cancelAura.SpellID, cancelAura.CasterGUID, 0, AURA_REMOVE_BY_CANCEL);
-    if (cancelAura.SpellID == PlayerMode::SPELL_LONE_VISITOR)
+    if (wasVisitor && !_player->HasAura(PlayerMode::SPELL_LONE_VISITOR))
         PlayerMode::LeaveLoneVisit(_player, false);
 }
 

@@ -587,7 +587,21 @@ namespace PlayerMode
 
         if (removeAura)
             player->RemoveAurasDueToSpell(SPELL_LONE_VISITOR);
+
+        {
+            std::lock_guard<std::mutex> lock(_modeMutex);
+            auto it = _modes.find(player->GetGUID());
+            if (it != _modes.end())
+            {
+                it->second.nearDungeonPortal = false;
+                it->second.portalCheckTimer = 0;
+            }
+        }
+
+        PhasingHandler::ResetPhaseShift(player);
+        player->OnPhaseChange();
         ApplyPhasing(player);
+        player->UpdateObjectVisibility(true);
         return true;
     }
 
