@@ -464,6 +464,59 @@ namespace CreatureRandomBuff
         return false;
     }
 
+    bool ForceGoldEgg(Creature* creature)
+    {
+        if (!creature || !creature->IsInWorld() || !CanHaveBuffs(creature))
+            return false;
+
+        Info info;
+        if (!GetInfo(creature->GetGUID(), info))
+        {
+            Apply(creature);
+            if (!GetInfo(creature->GetGUID(), info))
+                return false;
+        }
+
+        if (info.treasure)
+            return true;
+
+        {
+            std::lock_guard<std::mutex> lock(_stateMutex);
+            auto it = _states.find(creature->GetGUID());
+            if (it == _states.end())
+                return false;
+
+            State& state = it->second;
+            state.info.treasure = true;
+
+            // 宝藏固定 +10；如果 Buff 总和已经达到 300%，按规则整体再 ×2
+            float const bonus = (state.info.percentSum >= 300) ? 20.0f : 10.0f;
+            state.info.lootMultiplier = std::min(MAX_LOOT_MULTIPLIER, state.info.lootMultiplier + bonus);
+
+            state.info.count = uint8(state.info.count + 1);
+            if (!state.info.buffs.empty())
+                state.info.buffs += '+';
+            state.info.buffs += "宝藏";
+            if (!state.info.buffData.empty())
+                state.info.buffData += '#';
+            state.info.buffData += "5:宝藏";
+        }
+
+        // 金色真言术盾，不吸收伤害
+        if (Aura* aura = creature->AddAura(17, creature))
+        {
+            aura->SetMaxDuration(-1);
+            aura->SetDuration(-1);
+            for (AuraEffect* effect : aura->GetAuraEffects())
+                if (effect->GetAuraType() == SPELL_AURA_SCHOOL_ABSORB)
+                    effect->SetAmount(0.0);
+        }
+
+        creature->SetObjectScale(std::max(creature->GetObjectScale(),
+            creature->GetNativeObjectScale() * 1.35f));
+        return true;
+    }
+
     float GetLootMultiplier(ObjectGuid guid)
     {
         std::lock_guard<std::mutex> lock(_stateMutex);
