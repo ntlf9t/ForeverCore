@@ -145,7 +145,7 @@ namespace PlayerMode
 
         static constexpr uint32 modeAuraSpells[] =
         {
-            931001, 931002, 931004, 931005, 931006
+            931001, 931002, 931004, 931005, 931006, SPELL_SURVIVAL_MASTER
         };
         for (uint32 spellId : modeAuraSpells)
             player->RemoveAurasDueToSpell(spellId);
@@ -155,10 +155,19 @@ namespace PlayerMode
         if (!data.lone && !data.loneExited)
             return;
 
-        // 退出孤勇后只保留固定的 +30% 伤害 / +30% 生命
-        if (data.loneExited)
+        bool const survivalMaster = player->GetLevel() >= 60
+            && (data.loneExited || (!data.lone && data.rebirths > 0));
+        if (survivalMaster)
         {
-            AddModeAura(player, 0.0, 0.0, 30.0, 0.0, 30.0);
+            if (Aura* aura = player->AddAura(SPELL_SURVIVAL_MASTER, player))
+            {
+                aura->SetMaxDuration(-1);
+                aura->SetDuration(-1);
+                if (AuraEffect* damage = aura->GetEffect(EFFECT_0))
+                    damage->ChangeAmount(10.0, true);
+                if (AuraEffect* health = aura->GetEffect(EFFECT_1))
+                    health->ChangeAmount(10.0, true);
+            }
             return;
         }
 
@@ -735,7 +744,7 @@ namespace PlayerMode
         Save(player);
         ApplyAuras(player);
         ApplyPhasing(player);
-        reason = "已退出孤勇模式：可以组队和交易，永久保留孤勇增伤 +30%、孤勇生命 +30%，之后重生不再增加。";
+        reason = "已退出孤勇模式：可以组队和交易，已切换为“孤勇者生存大师”，永久获得伤害 +10%、生命 +10%。";
         return true;
     }
 

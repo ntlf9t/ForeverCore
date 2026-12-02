@@ -34,7 +34,9 @@ namespace
         PlayerMode::Data data = PlayerMode::Get(player);
         ChatHandler handler(player->GetSession());
 
-        if (!data.lone && !data.loneExited)
+        bool const survivalMaster = player->GetLevel() >= 60
+            && (data.loneExited || (!data.lone && data.rebirths > 0));
+        if (!data.lone && !survivalMaster)
         {
             handler.SendSysMessage("CM;0;");
             handler.SendSysMessage("CMX;0");
@@ -57,9 +59,8 @@ namespace
         }
         else
         {
-            // 退出孤勇后的固定传承
-            list.emplace_back(1, "孤勇传承-伤害 +30%");
-            list.emplace_back(4, "孤勇传承-生命 +30%");
+            list.emplace_back(1, "孤勇者生存大师-伤害 +10%");
+            list.emplace_back(4, "孤勇者生存大师-生命 +10%");
         }
 
         std::string msg = "CM;" + std::to_string(list.size()) + ";";
@@ -83,8 +84,8 @@ namespace
         char const* modeName = data.lone ? "孤勇" : (data.loneExited ? "孤勇已退出" : (data.chosen ? "重生" : "未选择"));
         handler->PSendSysMessage("模式：%s", modeName);
         handler->PSendSysMessage("重生次数：%u", data.rebirths);
-        if (data.loneExited)
-            handler->SendSysMessage("孤勇传承：伤害 +30% / 生命 +30%（永久，重生不再增加）");
+        if (data.loneExited || (!data.lone && data.rebirths > 0 && player->GetLevel() >= 60))
+            handler->SendSysMessage("生存大师：伤害 +10% / 生命 +10%（永久）。");
         else
             handler->PSendSysMessage("孤勇增伤 +%u%% / 孤勇生命 +%u%% / 孤勇承伤 +%u%%",
                 data.loneDamage, data.loneHealth, data.loneTaken);
