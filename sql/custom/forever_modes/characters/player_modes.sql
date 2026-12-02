@@ -32,7 +32,7 @@ INSERT IGNORE INTO auth.rbac_linked_permissions (id, linkedId) VALUES
   (199, 1000), (199, 1001), (199, 1006);
 
 INSERT INTO world.command (name, help) VALUES
-('mode', 'Syntax: .mode [lone|rebirth|info]\n查看/选择角色模式：lone=孤勇，rebirth=重生。')
+('mode', 'Syntax: .mode [lone|leave|rebirth|visit|leavevisit|info]\nvisit=进入孤勇位面；leavevisit=返回普通位面。')
 ON DUPLICATE KEY UPDATE help = VALUES(help);
 
 SELECT COUNT(*) AS table_ready FROM information_schema.tables
