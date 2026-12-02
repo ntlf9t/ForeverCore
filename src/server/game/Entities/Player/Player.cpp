@@ -6317,6 +6317,7 @@ void Player::SetSkill(uint32 id, uint16 step, uint16 newVal, uint16 maxVal)
             newVal = GetSkillRankByPos(parent->second.pos);
             maxVal = GetSkillMaxRankByPos(parent->second.pos);
         }
+
     }
 
     // after the profession itself changed, its child lines and available profession points are updated
@@ -6333,7 +6334,7 @@ void Player::SetSkill(uint32 id, uint16 step, uint16 newVal, uint16 maxVal)
             player->UpdateClassicProfessionTitles();
     });
 
-    uint16 currVal;
+    uint16 currVal = 0;
     SkillStatusMap::iterator itr = mSkillStatus.find(id);
 
     auto refreshSkillBonusAuras = [&]
@@ -6409,6 +6410,7 @@ void Player::SetSkill(uint32 id, uint16 step, uint16 newVal, uint16 maxVal)
                 else                // updated skill, mark as changed to save into database
                     itr->second.uState = SKILL_CHANGED;
             }
+
         }
         else if (currVal && !newVal) // Deactivate skill line
         {
@@ -6505,6 +6507,7 @@ void Player::SetSkill(uint32 id, uint16 step, uint16 newVal, uint16 maxVal)
                         SetSkill(skillEntry->ParentSkillLineID, skillEntry->ParentTierIndex, std::max<uint16>(skillval, 1), tier->GetValueForTierIndex(skillEntry->ParentTierIndex - 1));
                     }
                 }
+
             }
         }
         else
@@ -6546,6 +6549,8 @@ void Player::SetSkill(uint32 id, uint16 step, uint16 newVal, uint16 maxVal)
             UpdateCriteria(CriteriaType::AchieveSkillStep, id);
         }
     }
+
+    sScriptMgr->OnPlayerSkillChanged(this, id, currVal, newVal);
 }
 
 bool Player::IsClassicProfessionChildSkill(SkillLineEntry const* skillEntry)

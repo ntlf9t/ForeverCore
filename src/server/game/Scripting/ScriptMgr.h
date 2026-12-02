@@ -832,6 +832,8 @@ class TC_GAME_API PlayerScript : public ScriptObject
         // Called when a player's level changes (after the level is applied)
         virtual void OnLevelChanged(Player* player, uint8 oldLevel);
 
+        virtual void OnSkillChanged(Player* player, uint32 skillId, uint16 oldValue, uint16 newValue);
+
         // Called when a player's free talent points change (right before the change is applied)
         virtual void OnFreeTalentPointsChanged(Player* player, uint32 points);
 
@@ -1436,6 +1438,7 @@ class TC_GAME_API ScriptMgr
         void OnCreatureKill(Player* killer, Creature* killed);
         void OnPlayerKilledByCreature(Creature* killer, Player* killed);
         void OnPlayerLevelChanged(Player* player, uint8 oldLevel);
+        void OnPlayerSkillChanged(Player* player, uint32 skillId, uint16 oldValue, uint16 newValue);
         void OnPlayerFreeTalentPointsChanged(Player* player, uint32 newPoints);
         void OnPlayerTalentsReset(Player* player, bool involuntarily);
         void OnPlayerMoneyChanged(Player* player, int64& amount);

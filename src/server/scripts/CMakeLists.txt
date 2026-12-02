@@ -91,6 +91,7 @@ endforeach()
 GroupSources(${CMAKE_CURRENT_SOURCE_DIR})
 
 add_library(scripts STATIC)
+target_sources(scripts PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Custom/profession_master.cpp)
 
 # Configures the scriptloader with the given name and stores the output in the LOADER_OUT variable.
 # It is possible to expose multiple subdirectories from the same scriptloader through passing

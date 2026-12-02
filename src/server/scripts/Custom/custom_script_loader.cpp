@@ -27,6 +27,7 @@ void AddSC_congrats_on_level();
 void AddSC_portable_services();
 void AddSC_stock_market();
 void AddSC_hearthstone_menu();
+void AddSC_profession_master();
 
 // The name of this function should match:
 // void Add${NameOfDirectory}Scripts()
@@ -43,4 +44,5 @@ void AddCustomScripts()
     AddSC_portable_services();
     AddSC_stock_market();
     AddSC_hearthstone_menu();
+    AddSC_profession_master();
 }

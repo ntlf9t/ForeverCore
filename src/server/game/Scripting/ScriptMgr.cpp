@@ -2114,6 +2114,11 @@ void ScriptMgr::OnPlayerLevelChanged(Player* player, uint8 oldLevel)
     FOREACH_SCRIPT(PlayerScript)->OnLevelChanged(player, oldLevel);
 }
 
+void ScriptMgr::OnPlayerSkillChanged(Player* player, uint32 skillId, uint16 oldValue, uint16 newValue)
+{
+    FOREACH_SCRIPT(PlayerScript)->OnSkillChanged(player, skillId, oldValue, newValue);
+}
+
 void ScriptMgr::OnPlayerFreeTalentPointsChanged(Player* player, uint32 points)
 {
     FOREACH_SCRIPT(PlayerScript)->OnFreeTalentPointsChanged(player, points);
@@ -3227,6 +3232,10 @@ void PlayerScript::OnPlayerKilledByCreature(Creature* /*killer*/, Player* /*kill
 }
 
 void PlayerScript::OnLevelChanged(Player* /*player*/, uint8 /*oldLevel*/)
+{
+}
+
+void PlayerScript::OnSkillChanged(Player* /*player*/, uint32 /*skillId*/, uint16 /*oldValue*/, uint16 /*newValue*/)
 {
 }
 

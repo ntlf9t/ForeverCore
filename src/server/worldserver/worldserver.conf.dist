@@ -5189,6 +5189,20 @@ PacketSpoof.BanDuration = 86400
 ###################################################################################################
 
 ###################################################################################################
+# PROFESSION MASTER SETTINGS
+#
+#    ProfessionMaster.Enable
+#        Description: Enables profession mastery auras configured in world.mod_professional_master.
+#                     Requires a worldserver restart to load or unload the module configuration.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+
+ProfessionMaster.Enable = 1
+
+#
+###################################################################################################
+
+###################################################################################################
 # METRIC SETTINGS
 #
 # These settings control the statistics sent to the metric database (currently InfluxDB)
