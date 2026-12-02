@@ -4746,7 +4746,13 @@ bool IsInterruptFlagIgnoredForSpell(SpellAuraInterruptFlags flag, Unit const* un
     switch (flag)
     {
         case SpellAuraInterruptFlags::Moving:
-            return unit->CanCastSpellWhileMoving(auraSpellInfo);
+        case SpellAuraInterruptFlags::Turning:
+            if (auraSpellInfo->HasAura(SPELL_AURA_MOD_STEALTH))
+                return true;
+
+            return flag == SpellAuraInterruptFlags::Moving
+                ? unit->CanCastSpellWhileMoving(auraSpellInfo)
+                : false;
         case SpellAuraInterruptFlags::Action:
         case SpellAuraInterruptFlags::ActionDelayed:
             if (interruptSource)
