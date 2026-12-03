@@ -80,7 +80,7 @@ FROM hotfixes.tmp_lone_spell_misc LIMIT 1;
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 4914153 WHERE ID = 931001;
 UPDATE hotfixes.spell_misc SET Attributes1 = -2147483648 WHERE ID = 931001;
 UPDATE hotfixes.spell_misc SET Attributes6 = Attributes6 | 1024 WHERE ID = 931001;
-UPDATE hotfixes.spell_misc SET Attributes9 = Attributes9 | 4096 WHERE ID = 931001;
+UPDATE hotfixes.spell_misc SET Attributes8 = Attributes8 | 4096 WHERE ID = 931001;
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 4914153 WHERE ID = 931007;
 UPDATE hotfixes.spell_misc SET Attributes6 = Attributes6 | 1024 WHERE ID = 931007;
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 4914153 WHERE ID = 931008;
