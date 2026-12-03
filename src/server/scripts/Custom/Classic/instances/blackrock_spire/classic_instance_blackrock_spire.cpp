@@ -1543,18 +1543,30 @@ class classic_spell_ubrs_freeze_rookery_egg : public SpellScript
 ## go_blackrock_altar
 ######*/
 
-// The Blackrock Altar (175706, summoning ritual, three casters). The core ritual completes the instant the third player has
-// used it, so a bot that walks up and taps it looks like a lockbox. Here every user takes the altar spell (16532, "Emberseer
-// Object Visual": a 600 s aura, not a channel) and must keep it and stay at the altar; the ritual completes (event 4884) only
-// after three grouped players have held it together for three seconds. A user who dies, walks off, loses the aura or waits
-// two minutes alone leaves the ritual, and the aura comes off whoever leaves.
+struct classic_go_blackrock_entrance_door : public GameObjectAI
+{
+    classic_go_blackrock_entrance_door(GameObject* go) : GameObjectAI(go) { }
+
+    bool OnGossipHello(Player* player) override
+    {
+        if (InstanceScript* instance = me->GetInstanceScript())
+            if (instance->GetData(TYPE_EVENT_DOOR_UBRS) != DONE && player->HasItemCount(ITEM_SEAL_OF_ASCENSION, 1))
+                instance->SetData(TYPE_EVENT_DOOR_UBRS, DONE);
+
+        return true;
+    }
+};
+
+// The Blackrock Altar (175706, summoning ritual). The core ritual's three-player requirement is unsuitable for Classic
+// solo play. Every user takes the altar spell (16532, "Emberseer Object Visual") and must stay at the altar; after one player
+// holds it for three seconds, event 4884 starts the Emberseer encounter.
 struct classic_go_blackrock_altar : public GameObjectAI
 {
     enum
     {
         SPELL_ALTAR_CHANNEL     = 16532,
         EVENT_ALTAR_COMPLETE    = 4884,
-        ALTAR_CASTERS           = 3,
+        ALTAR_CASTERS           = 1,
         ALTAR_RANGE             = 8,
         ALTAR_HOLD_MS           = 3000,
         ALTAR_WAIT_MS           = 120000,
@@ -1578,12 +1590,6 @@ struct classic_go_blackrock_altar : public GameObjectAI
             return true;
 
         Prune();
-        if (!_users.empty())
-        {
-            Player* first = ObjectAccessor::GetPlayer(*me, _users.front().guid);
-            if (first && !player->IsInSameRaidWith(first))
-                return true;
-        }
 
         for (AltarUser const& user : _users)
             if (user.guid == player->GetGUID())
@@ -1752,6 +1758,7 @@ void AddSC_classic_instance_blackrock_spire()
     new classic_instance_blackrock_spire();
     new classic_at_blackrock_spire();
     RegisterGameObjectAI(classic_go_father_flame);
+    RegisterGameObjectAI(classic_go_blackrock_entrance_door);
     RegisterGameObjectAI(classic_go_blackrock_altar);
     RegisterGameObjectAI(classic_go_rookery_egg);
     new classic_at_ubrs_the_beast();

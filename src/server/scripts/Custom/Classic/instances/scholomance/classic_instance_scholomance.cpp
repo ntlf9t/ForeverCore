@@ -135,6 +135,7 @@ public:
                 _saved[i] = std::make_unique<PersistentInstanceScriptValue<uint32>>(*this, ClassicSchEncounterSaveKeys[i], uint32(NOT_STARTED));
 
             _summonGandlingPending = false;
+            _summonGandlingTimer = 1000;
         }
 
         ClassicDungeonEncounterTracker _encounterTracker{ *this, ClassicScholomanceEncounterBossEntries };
@@ -374,11 +375,19 @@ public:
         {
             _encounterTracker.Update(diff);
 
-            if (_summonGandlingPending)
+            if (!_summonGandlingPending && GetData(TYPE_GANDLING) == SPECIAL)
+                _summonGandlingPending = true;
+
+            if (!_summonGandlingPending)
+                return;
+
+            if (_summonGandlingTimer <= diff)
             {
-                _summonGandlingPending = false;
                 SummonGandlingIfPossible();
+                _summonGandlingTimer = 1000;
             }
+            else
+                _summonGandlingTimer -= diff;
         }
 
     private:
@@ -430,16 +439,19 @@ public:
             if (TempSummon* gandling = instance->SummonCreature(NPC_GANDLING, Position(180.771f, -5.4286f, 75.5702f, 1.29154f)))
             {
                 gandling->SetTempSummonType(TEMPSUMMON_DEAD_DESPAWN);
+                _summonGandlingPending = false;
                 SetData(TYPE_GANDLING, IN_PROGRESS);
                 return;
             }
 
             _summonGandlingPending = true;
+            _summonGandlingTimer = 1000;
         }
 
         mutable std::array<uint32, INSTANCE_SCHOLOMANCE_MAX_ENCOUNTER> _encounter;
         std::array<std::unique_ptr<PersistentInstanceScriptValue<uint32>>, INSTANCE_SCHOLOMANCE_MAX_ENCOUNTER> _saved;
         bool _summonGandlingPending;
+        uint32 _summonGandlingTimer;
 
         ObjectGuid _vectusGUID;
         ObjectGuid _mardukeGUID;

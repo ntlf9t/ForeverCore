@@ -7663,8 +7663,14 @@ void ObjectMgr::LoadAreaTriggerTeleports()
 
     _areaTriggerStore.clear(); // needed for reload case
 
-    //                                               0   1
-    QueryResult result = WorldDatabase.Query("SELECT ID, PortLocID FROM areatrigger_teleport");
+    // Custom Forever dungeons use areatrigger_template (IsCustom = 1), so their IDs
+    // are intentionally absent from the client's AreaTrigger.db2.
+    //                                                0   1           2
+    QueryResult result = WorldDatabase.Query(
+        "SELECT t.ID, t.PortLocID, EXISTS("
+        "SELECT 1 FROM areatrigger_template a "
+        "WHERE a.Id = t.ID AND a.IsCustom = 1"
+        ") FROM areatrigger_teleport t");
     if (!result)
     {
         TC_LOG_INFO("server.loading", ">> Loaded 0 area trigger teleport definitions. DB table `areatrigger_teleport` is empty.");
@@ -7681,9 +7687,10 @@ void ObjectMgr::LoadAreaTriggerTeleports()
 
         uint32 Trigger_ID = fields[0].GetUInt32();
         uint32 PortLocID  = fields[1].GetUInt32();
+        bool isCustom     = fields[2].GetBool();
 
         AreaTriggerEntry const* atEntry = sAreaTriggerStore.LookupEntry(Trigger_ID);
-        if (!atEntry)
+        if (!atEntry && !isCustom)
         {
             TC_LOG_ERROR("sql.sql", "Area Trigger (ID: {}) does not exist in AreaTrigger.dbc.", Trigger_ID);
             continue;

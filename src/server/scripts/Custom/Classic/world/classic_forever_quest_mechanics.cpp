@@ -15,7 +15,7 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Classic 1.60 (WoW Forever): nine new quests whose objective is a kill credit nothing on the realm gave. Their credit
+// Classic 1.60 (WoW Forever): new quests whose objective is a kill credit nothing on the realm gave. Their credit
 // creatures are invisible markers live gives from its own scripts; no sniff, Wowhead page, QuestieDB entry or Icy Veins
 // record says what triggers them. Each mechanic here follows the quest's own text and, where the quest hands out an
 // item, that item's client spell (a dummy, a send-event, an aura on a nearby creature). Spawns and spell rows:
@@ -33,6 +33,10 @@
 //         266887.
 //   95602 Sickening Lights (Clubtoe, Riverglades): the Twilight Ritual Circles (262006, kill credit 272603 in their
 //         template) stand among the Twilight Ritualists; they do not fight back.
+//   Riverglades escorts: Hurley, Dunston and the Lost Horse follow the questing player to Curly, Cornelius and Benjy.
+//   A Small Favor uses the soulstone's client kill-credit spell. Twilight Keys use the same mechanism on spawned cages.
+//   Abominable Magics uses the catalyst's client dummy spell on cultists and ritual circles.
+//   Rise Up recruits nearby Ogre Miners. Rock 'em and Sock 'em starts a short, repeatable duel with G45-B4G.
 //   95925 Mapping the Way Forward (Curator Thorius, The Shaper's Terrace): the Explorers' League Drawing Kit
 //         (1289422) used within 30 yards of a landmark draws it. The Pillar of Assimilation is the Titan Panel (Nanaya's
 //         pillar), the Achromatic Crystal the Archival Panel beside the Drained Crystal Fragment; the Western Gates, the
@@ -265,6 +269,230 @@ struct classic_npc_forever_twilight_ritual_circle : public ScriptedAI
 };
 
 /*######
+## Riverglades: 94927, 94992 and 94861 escort objectives
+######*/
+
+struct classic_npc_forever_riverglades_escort : public ScriptedAI
+{
+    classic_npc_forever_riverglades_escort(Creature* creature) : ScriptedAI(creature), _checkTimer(1000) { }
+
+    void JustAppeared() override
+    {
+        _playerGuid.Clear();
+    }
+
+    void OnQuestAccept(Player* player, Quest const* quest) override
+    {
+        if (quest->GetQuestId() == QuestId())
+            StartEscort(player);
+    }
+
+    bool OnGossipHello(Player* player) override
+    {
+        if (_playerGuid.IsEmpty() && OnQuest(player, QuestId()))
+            StartEscort(player);
+        return false;
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (_playerGuid.IsEmpty())
+            return;
+        if (_checkTimer > diff)
+        {
+            _checkTimer -= diff;
+            return;
+        }
+        _checkTimer = 1000;
+
+        Player* player = ObjectAccessor::GetPlayer(*me, _playerGuid);
+        if (!player || player->GetQuestStatus(QuestId()) != QUEST_STATUS_INCOMPLETE)
+        {
+            StopEscort();
+            return;
+        }
+
+        if (player->FindNearestCreature(DestinationEntry(), 20.0f))
+        {
+            Talk(1, player);
+            player->AreaExploredOrEventHappens(QuestId());
+            StopEscort();
+        }
+    }
+
+private:
+    uint32 QuestId() const
+    {
+        switch (me->GetEntry())
+        {
+            case 258963: return 94861;
+            case 259057: return 94927;
+            case 259254: return 94992;
+            default: return 0;
+        }
+    }
+
+    uint32 DestinationEntry() const
+    {
+        switch (me->GetEntry())
+        {
+            case 258963: return 258935;
+            case 259057: return 259352;
+            case 259254: return 258317;
+            default: return 0;
+        }
+    }
+
+    void StartEscort(Player* player)
+    {
+        _playerGuid = player->GetGUID();
+        Talk(0, player);
+        me->GetMotionMaster()->Clear();
+        me->GetMotionMaster()->MoveFollow(player, 2.0f, float(M_PI));
+    }
+
+    void StopEscort()
+    {
+        _playerGuid.Clear();
+        me->GetMotionMaster()->Clear();
+        me->GetMotionMaster()->MoveTargetedHome();
+    }
+
+    ObjectGuid _playerGuid;
+    uint32 _checkTimer;
+};
+
+/*######
+## 95642 Abominable Magics: Crystal Catalyst 1287557
+######*/
+
+class classic_spell_forever_crystal_catalyst : public SpellScript
+{
+    void HandleAfterCast()
+    {
+        Player* player = GetCaster()->ToPlayer();
+        if (!OnQuest(player, 95642))
+            return;
+
+        uint32 constexpr targets[] = { 262006, 261711, 262169 };
+        for (uint32 entry : targets)
+            if (Creature* creature = player->FindNearestCreature(entry, 20.0f))
+            {
+                player->KilledMonsterCredit(262006, creature->GetGUID());
+                return;
+            }
+    }
+
+    void Register() override
+    {
+        AfterCast += SpellCastFn(classic_spell_forever_crystal_catalyst::HandleAfterCast);
+    }
+};
+
+/*######
+## 95432 Rise Up!: Ogre Miner 260995
+######*/
+
+struct classic_npc_forever_riverglades_ogre_miner : public ScriptedAI
+{
+    classic_npc_forever_riverglades_ogre_miner(Creature* creature) : ScriptedAI(creature) { }
+
+    bool OnGossipHello(Player* player) override
+    {
+        if (!OnQuest(player, 95432))
+            return false;
+
+        CloseGossipMenuFor(player);
+        player->KilledMonsterCredit(260417, me->GetGUID());
+        me->HandleEmoteCommand(EMOTE_ONESHOT_CHEER);
+        Talk(0, player);
+        me->DespawnOrUnsummon(3s, 5min);
+        return true;
+    }
+};
+
+/*######
+## 96067 Rock 'em and Sock 'em: Sleebo Fizzlespout 263367 and G45-B4G 263369
+######*/
+
+struct classic_npc_forever_g45_b4g : public ScriptedAI
+{
+    classic_npc_forever_g45_b4g(Creature* creature) : ScriptedAI(creature), _active(false) { }
+
+    void JustAppeared() override
+    {
+        _active = false;
+        me->SetFaction(35);
+        me->SetImmuneToAll(true);
+        me->SetReactState(REACT_PASSIVE);
+    }
+
+    void StartTest(Player* player)
+    {
+        if (_active)
+            return;
+        _active = true;
+        _playerGuid = player->GetGUID();
+        Talk(0, player);
+        me->SetFaction(14);
+        me->SetImmuneToAll(false);
+        me->SetReactState(REACT_AGGRESSIVE);
+        me->Attack(player, true);
+    }
+
+    void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*type*/, SpellInfo const* /*spellInfo*/) override
+    {
+        if (!_active || !attacker || damage < me->GetHealth())
+            return;
+
+        damage = me->GetHealth() - 1;
+        FinishTest();
+    }
+
+    void JustDied(Unit* /*killer*/) override
+    {
+        FinishTest();
+    }
+
+private:
+    void FinishTest()
+    {
+        if (!_active)
+            return;
+        _active = false;
+        if (Player* player = ObjectAccessor::GetPlayer(*me, _playerGuid))
+            if (OnQuest(player, 96067))
+            {
+                Talk(1, player);
+                player->AreaExploredOrEventHappens(96067);
+            }
+        me->CombatStop(true);
+        me->SetFaction(35);
+        me->SetImmuneToAll(true);
+        me->SetReactState(REACT_PASSIVE);
+        me->SetFullHealth();
+        me->DespawnOrUnsummon(2s, 1min);
+    }
+
+    ObjectGuid _playerGuid;
+    bool _active;
+};
+
+struct classic_npc_forever_sleebo_fizzlespout : public ScriptedAI
+{
+    classic_npc_forever_sleebo_fizzlespout(Creature* creature) : ScriptedAI(creature) { }
+
+    void OnQuestAccept(Player* player, Quest const* quest) override
+    {
+        if (quest->GetQuestId() != 96067)
+            return;
+        Talk(0, player);
+        if (Creature* g45 = me->FindNearestCreature(263369, 30.0f))
+            static_cast<classic_npc_forever_g45_b4g*>(g45->AI())->StartTest(player);
+    }
+};
+
+/*######
 ## 95925 Mapping the Way Forward: Explorers' League Drawing Kit 1289422
 ######*/
 
@@ -483,6 +711,11 @@ void AddSC_classic_forever_quest_mechanics()
     new classic_event_forever_battle_memories();
     RegisterSpellScript(classic_spell_forever_toss_enchanted_seeds);
     RegisterCreatureAI(classic_npc_forever_twilight_ritual_circle);
+    RegisterCreatureAI(classic_npc_forever_riverglades_escort);
+    RegisterSpellScript(classic_spell_forever_crystal_catalyst);
+    RegisterCreatureAI(classic_npc_forever_riverglades_ogre_miner);
+    RegisterCreatureAI(classic_npc_forever_g45_b4g);
+    RegisterCreatureAI(classic_npc_forever_sleebo_fizzlespout);
     RegisterSpellScript(classic_spell_forever_drawing_kit);
     RegisterSpellScript(classic_spell_forever_memory_of_the_mist);
     RegisterSpellScript(classic_spell_forever_explosive_runeshard);

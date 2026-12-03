@@ -26,8 +26,8 @@ namespace
         uint32 SpellId = 0;
         uint8 Group = 0;
         float StaminaPct = 0;
-        float HealthRegen = 0;
-        float ManaRegen = 0;
+        float HealthRegenPerFiveSeconds = 0;
+        float ManaRegenPerFiveSeconds = 0;
         float DamagePct = 0;
         float DamageTakenReductionPct = 0;
     };
@@ -96,9 +96,9 @@ namespace
                 if (AuraEffect* stamina = aura->GetEffect(EFFECT_0))
                     stamina->ChangeAmount(definition.StaminaPct, true);
                 if (AuraEffect* health = aura->GetEffect(EFFECT_1))
-                    health->ChangeAmount(definition.HealthRegen * 2.0f, true);
+                    health->ChangeAmount(definition.HealthRegenPerFiveSeconds * 2.0f / 5.0f, true);
                 if (AuraEffect* mana = aura->GetEffect(EFFECT_2))
-                    mana->ChangeAmount(definition.ManaRegen * 5.0f, true);
+                    mana->ChangeAmount(definition.ManaRegenPerFiveSeconds, true);
             }
             else
             {
@@ -124,7 +124,7 @@ namespace ProfessionMaster
 
         if (QueryResult result = WorldDatabase.Query(
             "SELECT entry, skill_id, required_rank, spell_id, profession_group, "
-            "stamina_pct, health_regen_per_second, mana_regen_per_second, "
+            "stamina_pct, health_regen_per_5_seconds, mana_regen_per_5_seconds, "
             "damage_pct, damage_taken_reduction_pct "
             "FROM mod_professional_master WHERE enabled=1 ORDER BY entry"))
         {
@@ -137,8 +137,8 @@ namespace ProfessionMaster
                 definition.SpellId = fields[3].GetUInt32();
                 definition.Group = fields[4].GetUInt8();
                 definition.StaminaPct = fields[5].GetFloat();
-                definition.HealthRegen = fields[6].GetFloat();
-                definition.ManaRegen = fields[7].GetFloat();
+                definition.HealthRegenPerFiveSeconds = fields[6].GetFloat();
+                definition.ManaRegenPerFiveSeconds = fields[7].GetFloat();
                 definition.DamagePct = fields[8].GetFloat();
                 definition.DamageTakenReductionPct = fields[9].GetFloat();
                 _definitions[fields[0].GetUInt32()] = definition;

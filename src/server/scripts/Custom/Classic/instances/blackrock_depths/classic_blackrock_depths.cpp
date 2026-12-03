@@ -2318,7 +2318,12 @@ struct classic_npc_marshal_windsor : public EscortAI
     void Reset() override
     {
         if (!HasEscortState(STATE_ESCORT_PAUSED))
+        {
             m_uiWP = 0;
+            me->SetVisible(true);
+            me->SetUninteractible(false);
+            me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+        }
         m_uiSaidJustOnce = false;
     }
 

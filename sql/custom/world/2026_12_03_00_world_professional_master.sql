@@ -8,8 +8,8 @@ CREATE TABLE IF NOT EXISTS `mod_professional_master` (
   `spell_id` INT UNSIGNED NOT NULL,
   `profession_group` TINYINT UNSIGNED NOT NULL COMMENT '1 secondary, 2 primary',
   `stamina_pct` FLOAT NOT NULL DEFAULT 0,
-  `health_regen_per_second` FLOAT NOT NULL DEFAULT 0,
-  `mana_regen_per_second` FLOAT NOT NULL DEFAULT 0,
+  `health_regen_per_5_seconds` FLOAT NOT NULL DEFAULT 0,
+  `mana_regen_per_5_seconds` FLOAT NOT NULL DEFAULT 0,
   `damage_pct` FLOAT NOT NULL DEFAULT 0,
   `damage_taken_reduction_pct` FLOAT NOT NULL DEFAULT 0,
   `enabled` TINYINT UNSIGNED NOT NULL DEFAULT 1,
@@ -17,6 +17,32 @@ CREATE TABLE IF NOT EXISTS `mod_professional_master` (
   KEY `idx_profession_master_skill` (`skill_id`),
   UNIQUE KEY `uk_profession_master_spell` (`spell_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+SET @profession_master_rename_health = (
+  SELECT IF(COUNT(*) > 0,
+    'ALTER TABLE `mod_professional_master` RENAME COLUMN `health_regen_per_second` TO `health_regen_per_5_seconds`',
+    'SELECT 1')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'mod_professional_master'
+    AND COLUMN_NAME = 'health_regen_per_second'
+);
+PREPARE profession_master_rename_health_statement FROM @profession_master_rename_health;
+EXECUTE profession_master_rename_health_statement;
+DEALLOCATE PREPARE profession_master_rename_health_statement;
+
+SET @profession_master_rename_mana = (
+  SELECT IF(COUNT(*) > 0,
+    'ALTER TABLE `mod_professional_master` RENAME COLUMN `mana_regen_per_second` TO `mana_regen_per_5_seconds`',
+    'SELECT 1')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'mod_professional_master'
+    AND COLUMN_NAME = 'mana_regen_per_second'
+);
+PREPARE profession_master_rename_mana_statement FROM @profession_master_rename_mana;
+EXECUTE profession_master_rename_mana_statement;
+DEALLOCATE PREPARE profession_master_rename_mana_statement;
 
 SET @profession_master_drop_unique = (
   SELECT IF(COUNT(*) > 0, 'DROP INDEX `uk_profession_master_skill` ON `mod_professional_master`',
@@ -44,7 +70,7 @@ DEALLOCATE PREPARE profession_master_add_index_statement;
 
 INSERT INTO `mod_professional_master`
 (`entry`,`name`,`skill_id`,`required_rank`,`spell_id`,`profession_group`,
- `stamina_pct`,`health_regen_per_second`,`mana_regen_per_second`,`damage_pct`,`damage_taken_reduction_pct`,`enabled`) VALUES
+ `stamina_pct`,`health_regen_per_5_seconds`,`mana_regen_per_5_seconds`,`damage_pct`,`damage_taken_reduction_pct`,`enabled`) VALUES
 (1,'烹饪大师',185,300,932001,1,1,5,5,0,0,1),
 (2,'钓鱼大师',356,300,932002,1,1,5,5,0,0,1),
 (3,'急救大师',129,300,932003,1,1,5,5,0,0,1),
@@ -66,8 +92,8 @@ ON DUPLICATE KEY UPDATE
   spell_id=VALUES(spell_id),
   profession_group=VALUES(profession_group),
   stamina_pct=VALUES(stamina_pct),
-  health_regen_per_second=VALUES(health_regen_per_second),
-  mana_regen_per_second=VALUES(mana_regen_per_second),
+  health_regen_per_5_seconds=VALUES(health_regen_per_5_seconds),
+  mana_regen_per_5_seconds=VALUES(mana_regen_per_5_seconds),
   damage_pct=VALUES(damage_pct),
   damage_taken_reduction_pct=VALUES(damage_taken_reduction_pct),
   enabled=VALUES(enabled);
