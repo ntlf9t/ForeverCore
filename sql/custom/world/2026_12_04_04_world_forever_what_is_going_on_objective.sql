@@ -24,11 +24,16 @@ VALUES
     (90040010, 'zhCN', 4001, 0, '从卡兰那里收集情报', 0),
     (90040010, 'zhTW', 4001, 0, '從卡蘭那裡收集情報', 0);
 
--- The existing final-gossip action list sets QUEST_FLAGS_COMPLETION_EVENT
--- first. Credit the talk-to objective immediately afterwards, allowing
--- CanCompleteQuest to see both the event and objective as complete.
+-- Credit the talk-to objective before the existing final-gossip action list.
+-- COMPLETION_EVENT must run last so the quest becomes complete only after all
+-- objective data is stored and the client switches to the turn-in POI.
 UPDATE `smart_scripts`
-SET `link` = 2
+SET `action_type` = 153,
+    `action_param1` = 0,
+    `action_param2` = 0,
+    `target_type` = 7,
+    `comment` = 'Kharan - On final gossip - Credit quest 4001 talk objective',
+    `link` = 2
 WHERE `entryorguid` = 9021
   AND `source_type` = 0
   AND `id` = 1
@@ -54,11 +59,34 @@ VALUES
     (9021, 0, 2, 0, '', 61,
      0, 100, 0, 0,
      0, 0, 0, 0,
-     '', 153, 0, 0,
+     '', 80, 950000385, 2,
      0, 0, 0, 0,
-     0, '', 7, 0,
+     0, '', 1, 0,
      0, 0, 0, '',
-     0, 0, 0, 0, 'Kharan - On linked final gossip - Credit quest 4001 talk objective');
+     0, 0, 0, 0, 'Kharan - On linked final gossip - Complete quest action list');
+
+-- Give the newly-added talk-to objective a POI inside Blackrock Depths. The
+-- existing POI remains the completion/turn-in point at Thrall.
+DELETE FROM `quest_poi`
+WHERE `QuestID` = 4001
+  AND `QuestObjectiveID` = 90040010;
+
+DELETE FROM `quest_poi_points`
+WHERE `QuestID` = 4001
+  AND `Idx1` = 1;
+
+INSERT INTO `quest_poi`
+    (`QuestID`, `BlobIndex`, `Idx1`, `ObjectiveIndex`, `QuestObjectiveID`,
+     `QuestObjectID`, `MapID`, `UiMapID`, `Priority`, `Flags`, `WorldEffectID`,
+     `PlayerConditionID`, `NavigationPlayerConditionID`, `SpawnTrackingID`,
+     `AlwaysAllowMergingBlobs`, `VerifiedBuild`)
+VALUES
+    (4001, 0, 1, 0, 90040010, 9021, 230, 242, 0, 0, 0, 0, 0, 0, 0, 0);
+
+INSERT INTO `quest_poi_points`
+    (`QuestID`, `Idx1`, `Idx2`, `X`, `Y`, `Z`, `VerifiedBuild`)
+VALUES
+    (4001, 1, 0, 418.04, -210.35, -64.99, 0);
 
 -- Kharan is faction 35 and hostile to Horde, but this prison NPC must still
 -- open the quest gossip from the other side of the bars. Missing this flag
