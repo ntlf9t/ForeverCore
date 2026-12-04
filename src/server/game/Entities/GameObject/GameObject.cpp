@@ -1558,7 +1558,9 @@ void GameObject::Update(uint32 diff)
                         if (SpellInfo const* trapSpell = sSpellMgr->GetSpellInfo(goInfo->trap.spell, GetMap()->GetDifficultyID()))
                         {
                             WorldObject* worldObjectTarget = nullptr;
-                            Trinity::WorldObjectSpellNearbyTargetCheck checker(radius, this, trapSpell, m_goValue.Trap.TargetSearcherCheckType, nullptr, TARGET_OBJECT_TYPE_UNIT);
+                            WorldObject* targetCaster = GetOwner() ? static_cast<WorldObject*>(GetOwner()) : this;
+                            Trinity::WorldObjectSpellNearbyTargetCheck checker(radius, targetCaster, trapSpell, m_goValue.Trap.TargetSearcherCheckType,
+                                nullptr, TARGET_OBJECT_TYPE_UNIT, this);
                             Trinity::WorldObjectLastSearcher searcher(this, worldObjectTarget, checker, GRID_MAP_TYPE_MASK_CREATURE | GRID_MAP_TYPE_MASK_PLAYER);
                             Cell::VisitAllObjects(this, searcher, radius);
                             target = Object::ToUnit(worldObjectTarget);
