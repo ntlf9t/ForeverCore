@@ -79,6 +79,7 @@ struct MultiPersonalPhaseTracker
 
 private:
     std::unordered_map<ObjectGuid /*owner*/, PlayerPersonalPhasesTracker> _playerData;
+    std::unordered_set<uint16> _sharedLoneGrids;
 };
 
 #endif // PersonalPhaseTracker_h__

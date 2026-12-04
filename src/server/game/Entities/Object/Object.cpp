@@ -857,6 +857,7 @@ bool WorldObject::CanSeeOrDetect(WorldObject const* obj, CanSeeOrDetectExtraArgs
     if (this == obj)
         return true;
 
+    Player const* viewer = ToPlayer();
     Player const* viewerOwner = GetCharmerOrOwnerPlayerOrPlayerItself();
     Player const* targetOwner = obj->GetCharmerOrOwnerPlayerOrPlayerItself();
     bool const loneViewer = viewerOwner && PlayerMode::IsLone(const_cast<Player*>(viewerOwner));
@@ -867,11 +868,16 @@ bool WorldObject::CanSeeOrDetect(WorldObject const* obj, CanSeeOrDetectExtraArgs
     bool const loneVisitorTarget = targetOwner && PlayerMode::IsVisitor(const_cast<Player*>(targetOwner));
     bool const crossLoneVisitor = (loneViewer && loneVisitorTarget) || (loneTarget && loneVisitor);
     bool const worldMapIsolation = GetMap() && GetMap()->IsWorldMap();
+    bool const gmViewingLone = viewer && viewer->IsGameMaster() && !botViewer && loneTarget;
+    bool const lonePlayersVisible = worldMapIsolation && viewer && obj->ToPlayer() && loneViewer && loneTarget
+        && (GetPhaseShift().HasPhase(PlayerMode::LonePhaseId) || obj->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId));
     if ((botViewer && loneTarget) || (botTarget && loneViewer)
-        || (worldMapIsolation && viewerOwner && targetOwner && loneViewer != loneTarget && !crossLoneVisitor))
+        || (worldMapIsolation && viewerOwner && targetOwner && loneViewer != loneTarget && !crossLoneVisitor && !gmViewingLone))
         return false;
 
-    Player const* viewer = ToPlayer();
+    if (worldMapIsolation && viewer && (loneViewer || viewer->IsGameMaster()) && !targetOwner
+        && obj->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId) && !GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
+        return false;
 
     // death recap: the viewer sees the replay actors (private to them), not the live units standing there now
     if (viewer && viewer->IsWatchingDeathRecap() && obj->IsUnit() && !obj->IsPrivateObject())
@@ -879,7 +885,7 @@ bool WorldObject::CanSeeOrDetect(WorldObject const* obj, CanSeeOrDetectExtraArgs
 
     // GM 模式：无视孤勇位面的相位隔离，GM 可以看到孤勇玩家及其个人位面中的对象
     bool ignorePhaseShift = args.IgnorePhaseShift;
-    if (crossLoneVisitor)
+    if (crossLoneVisitor || gmViewingLone || lonePlayersVisible)
         ignorePhaseShift = true;
     if (!ignorePhaseShift && viewer && viewer->IsGameMaster() && obj->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
         ignorePhaseShift = true;

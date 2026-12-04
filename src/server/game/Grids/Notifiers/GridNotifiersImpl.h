@@ -40,7 +40,8 @@ void Trinity::MessageDistDeliverer<PacketSender>::Visit(PlayerMapType& m) const
     for (PlayerMapType::iterator iter = m.begin(); iter != m.end(); ++iter)
     {
         Player* target = iter->GetSource();
-        if (!target->InSamePhase(*i_phaseShift))
+        if (!target->InSamePhase(*i_phaseShift)
+            && !(i_source->IsPlayer() && target->HaveAtClient(i_source) && target->CanSeeOrDetect(i_source)))
             continue;
 
         if ((!required3dDist ? target->GetExactDist2dSq(i_source) : target->GetExactDistSq(i_source)) > i_distSq)

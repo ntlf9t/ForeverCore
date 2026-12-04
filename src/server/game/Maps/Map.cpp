@@ -2205,6 +2205,9 @@ bool Map::CheckRespawn(RespawnInfo* info)
             for (auto it = range.first; it != range.second; ++it)
             {
                 Creature* creature = it->second;
+                if (creature->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
+                    continue;
+
                 if (!creature->IsAlive())
                 {
                     // a corpse already on its way out (Map::Respawn removes it for an asked-for respawn) does not hold the spawn back
@@ -2227,8 +2230,12 @@ bool Map::CheckRespawn(RespawnInfo* info)
         }
         case SPAWN_TYPE_GAMEOBJECT:
             // gameobject check is simpler - they cannot be dead or escorting
-            if (_gameobjectBySpawnIdStore.find(info->spawnId) != _gameobjectBySpawnIdStore.end())
-                alreadyExists = true;
+            for (auto const& pair : Trinity::Containers::MapEqualRange(_gameobjectBySpawnIdStore, info->spawnId))
+                if (!pair.second->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
+                {
+                    alreadyExists = true;
+                    break;
+                }
             break;
         default:
             ABORT_MSG("Invalid spawn type %u with spawnId " UI64FMTD " on map %u", uint32(info->type), info->spawnId, GetId());
@@ -2269,7 +2276,8 @@ void Map::Respawn(RespawnInfo* info, CharacterDatabaseTransaction dbTrans)
     // before the due check below: a respawn that is already due, and only waiting for the corpse, is let through as well.
     if (info->type == SPAWN_TYPE_CREATURE)
         for (auto const& pair : Trinity::Containers::MapEqualRange(GetCreatureBySpawnIdStore(), info->spawnId))
-            if (pair.second->getDeathState() == CORPSE && !pair.second->IsSummon() && !pair.second->IsDestroyedObject())
+            if (!pair.second->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId)
+                && pair.second->getDeathState() == CORPSE && !pair.second->IsSummon() && !pair.second->IsDestroyedObject())
                 pair.second->RemoveCorpse(false, true);
 
     if (info->respawnTime <= GameTime::GetGameTime())

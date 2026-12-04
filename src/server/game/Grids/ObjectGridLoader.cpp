@@ -75,28 +75,52 @@ void ObjectGridLoaderBase::AddToMap(T* obj, Map* map, uint32& objectCount)
 }
 
 template <class T>
-void LoadHelper(GridGuidSet const& guid_set, uint32& count, Map* map, uint32 phaseId = 0, Optional<ObjectGuid> phaseOwner = {})
+void LoadHelper(GridGuidSet const& guid_set, uint32& count, Map* map, uint32 phaseId = 0, Optional<ObjectGuid> phaseOwner = {}, bool sharedLone = false)
 {
     for (GridGuidSet::const_iterator i_guid = guid_set.begin(); i_guid != guid_set.end(); ++i_guid)
     {
         // Don't spawn at all if there's a respawn timer
         ObjectGuid::LowType guid = *i_guid;
-        if (!phaseOwner && !map->ShouldBeSpawnedOnGridLoad<T>(guid))
+        if (!phaseOwner && !sharedLone && !map->ShouldBeSpawnedOnGridLoad<T>(guid))
             continue;
+
+        if constexpr (std::is_same_v<T, Creature> || std::is_same_v<T, GameObject>)
+        {
+            if (sharedLone)
+            {
+                auto const& store = [&]() -> auto const&
+                {
+                    if constexpr (std::is_same_v<T, Creature>)
+                        return map->GetCreatureBySpawnIdStore();
+                    else
+                        return map->GetGameObjectBySpawnIdStore();
+                }();
+                auto bounds = store.equal_range(guid);
+                if (std::any_of(bounds.first, bounds.second, [](auto const& entry)
+                    { return entry.second->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId); }))
+                    continue;
+            }
+        }
 
         T* obj = new T;
         //TC_LOG_INFO("misc", "DEBUG: LoadHelper from table: {} for (guid: {}) Loading", table, guid);
-        if (!obj->LoadFromDB(guid, map, false, phaseOwner.has_value() /*allowDuplicate*/))
+        if (!obj->LoadFromDB(guid, map, false, phaseOwner.has_value() || sharedLone /*allowDuplicate*/))
         {
             delete obj;
             continue;
         }
 
-        if (phaseOwner)
+        if (phaseOwner || sharedLone)
         {
             PhasingHandler::InitDbPhaseShift(obj->GetPhaseShift(), 0, uint16(phaseId), 0);
-            PhasingHandler::InitDbPersonalOwnership(obj->GetPhaseShift(), *phaseOwner);
-            map->GetMultiPersonalPhaseTracker().RegisterTrackedObject(phaseId, *phaseOwner, obj);
+            if (phaseOwner)
+            {
+                PhasingHandler::InitDbPersonalOwnership(obj->GetPhaseShift(), *phaseOwner);
+                map->GetMultiPersonalPhaseTracker().RegisterTrackedObject(phaseId, *phaseOwner, obj);
+            }
+            if constexpr (std::is_same_v<T, Creature> || std::is_same_v<T, GameObject>)
+                if (sharedLone)
+                    obj->SetRespawnCompatibilityMode();
         }
 
         ObjectGridLoaderBase::AddToMap(obj, map, count);
@@ -129,18 +153,20 @@ void ObjectGridLoader::LoadN()
 
 void PersonalPhaseGridLoader::Load(uint32 phaseId)
 {
+    bool const sharedLone = phaseId == PlayerMode::LonePhaseId && _phaseOwner.IsEmpty();
+    Optional<ObjectGuid> const phaseOwner = sharedLone ? Optional<ObjectGuid>{} : Optional<ObjectGuid>{_phaseOwner};
     if (GridObjectGuids const* grid_guids = sObjectMgr->GetCellPersonalObjectGuids(i_map->GetId(), i_map->GetDifficultyID(), phaseId, i_grid.GetGridId()))
     {
-        LoadHelper<GameObject>(grid_guids->gameobjects, i_gameObjects, i_map, phaseId, _phaseOwner);
-        LoadHelper<Creature>(grid_guids->creatures, i_creatures, i_map, phaseId, _phaseOwner);
+        LoadHelper<GameObject>(grid_guids->gameobjects, i_gameObjects, i_map, phaseId, phaseOwner, sharedLone);
+        LoadHelper<Creature>(grid_guids->creatures, i_creatures, i_map, phaseId, phaseOwner, sharedLone);
     }
 
     if (phaseId == PlayerMode::LonePhaseId)
     {
         if (GridObjectGuids const* grid_guids = sObjectMgr->GetGridObjectGuids(i_map->GetId(), i_map->GetDifficultyID(), i_grid.GetGridId()))
         {
-            LoadHelper<GameObject>(grid_guids->gameobjects, i_gameObjects, i_map, phaseId, _phaseOwner);
-            LoadHelper<Creature>(grid_guids->creatures, i_creatures, i_map, phaseId, _phaseOwner);
+            LoadHelper<GameObject>(grid_guids->gameobjects, i_gameObjects, i_map, phaseId, phaseOwner, sharedLone);
+            LoadHelper<Creature>(grid_guids->creatures, i_creatures, i_map, phaseId, phaseOwner, sharedLone);
         }
     }
 }

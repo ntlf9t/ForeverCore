@@ -48,6 +48,7 @@
 #include "ObjectMgr.h"
 #include "OutdoorPvPMgr.h"
 #include "PhasingHandler.h"
+#include "PlayerMode.h"
 #include "PoolMgr.h"
 #include "QueryPackets.h"
 #include "ScriptMgr.h"
@@ -1903,7 +1904,7 @@ void GameObject::Delete()
         ReplaceAllFlags(GameObjectFlags(goOverride->Flags));
 
     uint32 poolid = GetGameObjectData() ? GetGameObjectData()->poolId : 0;
-    if (m_respawnCompatibilityMode && poolid)
+    if (m_respawnCompatibilityMode && poolid && !GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
         sPoolMgr->UpdatePool<GameObject>(GetMap()->GetPoolData(), poolid, GetSpawnId());
     else
         AddObjectToRemoveList();
@@ -2262,7 +2263,7 @@ bool GameObject::IsDestructibleBuilding() const
 
 void GameObject::SaveRespawnTime(uint32 forceDelay)
 {
-    if (GetPhaseShift().HasPersonalPhase())
+    if (GetPhaseShift().HasPersonalPhase() || GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
         return;
 
     if (m_goData && (forceDelay || m_respawnTime > GameTime::GetGameTime()) && m_spawnedByDefault)

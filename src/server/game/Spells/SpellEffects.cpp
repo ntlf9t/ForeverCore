@@ -3233,6 +3233,9 @@ void Spell::EffectSummonObjectWild()
     if (!go)
         return;
 
+    if (map->IsWorldMap() && m_caster->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId) && PlayerMode::IsPortal(go))
+        PhasingHandler::ResetPhaseShift(go);
+
     int32 duration = m_spellInfo->CalcDuration(m_caster);
 
     go->SetRespawnTime(duration > 0 ? duration/IN_MILLISECONDS : 0);
@@ -3855,6 +3858,9 @@ void Spell::EffectSummonObject()
     GameObject* go = GameObject::CreateGameObject(effectInfo->MiscValue, map, pos, rot, InitialPhaseShift(m_caster), 255, GO_STATE_READY);
     if (!go)
         return;
+
+    if (map->IsWorldMap() && m_caster->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId) && PlayerMode::IsPortal(go))
+        PhasingHandler::ResetPhaseShift(go);
 
     go->SetFaction(unitCaster->GetFaction());
     go->SetLevel(unitCaster->GetLevel());

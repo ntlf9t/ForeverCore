@@ -1,10 +1,13 @@
 #include "PlayerMode.h"
 #include "Bag.h"
 #include "CalendarMgr.h"
+#include "CellImpl.h"
 #include "Chat.h"
+#include "ConditionMgr.h"
 #include "DB2Stores.h"
 #include "DatabaseEnv.h"
 #include "GameObject.h"
+#include "Group.h"
 #include "Item.h"
 #include "Guild.h"
 #include "Log.h"
@@ -45,22 +48,83 @@ namespace
         }
     }
 
+    bool IsTeleportSpell(uint32 spellId, Difficulty difficulty, uint32 depth = 0)
+    {
+        if (!spellId || depth >= 4)
+            return false;
+
+        SpellInfo const* spell = sSpellMgr->GetSpellInfo(spellId, difficulty);
+        if (!spell)
+            return false;
+
+        if (spell->HasEffect(SPELL_EFFECT_TELEPORT_UNITS) || spell->HasEffect(SPELL_EFFECT_TELEPORT_WITH_SPELL_VISUAL_KIT_LOADING_SCREEN))
+            return true;
+
+        for (SpellEffectInfo const& effect : spell->GetEffects())
+            if (effect.TriggerSpell && IsTeleportSpell(effect.TriggerSpell, difficulty, depth + 1))
+                return true;
+
+        return false;
+    }
+
+    struct NearbyPortalVisitor
+    {
+        Player const* player;
+        float range;
+        bool found = false;
+
+        void Visit(GameObjectMapType& objects)
+        {
+            for (auto const& ref : objects)
+            {
+                GameObject const* gameObject = ref.GetSource();
+                if (found || !gameObject->IsInWorld() || !gameObject->isSpawned() || !player->IsWithinDist(gameObject, range))
+                    continue;
+
+                if (gameObject->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
+                    continue;
+
+                ObjectGuid const& phaseOwner = gameObject->GetPhaseShift().GetPersonalGuid();
+                if ((!phaseOwner.IsEmpty() && phaseOwner != player->GetGUID())
+                    || (gameObject->IsPrivateObject() && !gameObject->CheckPrivateObjectOwnerVisibility(player))
+                    || gameObject->IsNeverVisibleFor(player, false)
+                    || gameObject->IsHostileTo(player)
+                    || !sConditionMgr->IsObjectMeetingVisibilityByObjectIdConditions(gameObject, player))
+                    continue;
+
+                if (!PlayerMode::IsPortal(gameObject))
+                    continue;
+
+                if (gameObject->GetGoType() == GAMEOBJECT_TYPE_SPELLCASTER && gameObject->GetGOInfo()->spellCaster.partyOnly)
+                {
+                    ObjectGuid ownerGuid = gameObject->GetOwnerGUID();
+                    if (ownerGuid.IsEmpty())
+                        continue;
+                    if (ownerGuid != player->GetGUID())
+                    {
+                        if (Unit* owner = gameObject->GetOwner())
+                            ownerGuid = owner->GetCharmerOrOwnerOrOwnGUID();
+                        Group const* group = player->GetGroup();
+                        if (!group || !group->IsMember(ownerGuid))
+                            continue;
+                    }
+                }
+
+                found = true;
+            }
+        }
+
+        template<class T> void Visit(GridRefManager<T>&) { }
+    };
+
     bool IsDungeonPortal(Player const* player, float range)
     {
         if (!player->GetMap() || !player->GetMap()->IsWorldMap())
             return false;
 
-        for (auto const& [spawnId, gameObject] : player->GetMap()->GetGameObjectBySpawnIdStore())
-        {
-            (void)spawnId;
-            if (!gameObject || (gameObject->GetEntry() != 1100000 && gameObject->GetEntry() != 1100001))
-                continue;
-
-            if (player->IsWithinDistInMap(gameObject, range))
-                return true;
-        }
-
-        return false;
+        NearbyPortalVisitor visitor{ player, range };
+        Cell::VisitAllObjects(player, visitor, range);
+        return visitor.found;
     }
 
     bool HasAnyInitialInventoryViolation(Player* player, std::string& reason)
@@ -138,6 +202,21 @@ namespace
 
 namespace PlayerMode
 {
+    bool IsPortal(GameObject const* gameObject)
+    {
+        if (gameObject->GetEntry() == 1100000 || gameObject->GetEntry() == 1100001)
+            return true;
+
+        GameObjectTemplate const* info = gameObject->GetGOInfo();
+        uint32 spellId = 0;
+        if (gameObject->GetGoType() == GAMEOBJECT_TYPE_SPELLCASTER)
+            spellId = info->spellCaster.spell;
+        else if (gameObject->GetGoType() == GAMEOBJECT_TYPE_GOOBER)
+            spellId = info->goober.spell;
+
+        return IsTeleportSpell(spellId, gameObject->GetMap()->GetDifficultyID());
+    }
+
     void ApplyAuras(Player* player)
     {
         if (!player)
@@ -190,46 +269,32 @@ namespace PlayerMode
 
         if (player->GetMap() && player->GetMap()->IsDungeon())
         {
+            {
+                std::lock_guard<std::mutex> lock(_modeMutex);
+                _modes[player->GetGUID()].nearDungeonPortal = false;
+            }
             if (!player->GetPhaseShift().HasPhase(LonePhaseId))
                 return;
 
-            PhasingHandler::RemovePhase(player, LonePhaseId, false);
+            PhasingHandler::RemovePhase(player, LonePhaseId, true);
             PhasingHandler::OnMapChange(player);
             PhasingHandler::OnAreaChange(player);
             PhasingHandler::OnConditionChange(player);
             return;
         }
 
-        if (IsVisitor(player))
+        if (IsVisitor(player) || IsLone(player))
         {
-            if (IsDungeonPortal(player, DUNGEON_PORTAL_ENTER_RANGE))
+            float const threshold = IsNearDungeonPortal(player) ? DUNGEON_PORTAL_LEAVE_RANGE : DUNGEON_PORTAL_ENTER_RANGE;
+            bool const nearPortal = IsDungeonPortal(player, threshold);
             {
-                {
-                    std::lock_guard<std::mutex> lock(_modeMutex);
-                    _modes[player->GetGUID()].nearDungeonPortal = true;
-                }
-                if (player->GetPhaseShift().HasPhase(LonePhaseId))
-                    PhasingHandler::RemovePhase(player, LonePhaseId, false);
-                PhasingHandler::OnMapChange(player);
-                PhasingHandler::OnAreaChange(player);
-                PhasingHandler::OnConditionChange(player);
-                return;
+                std::lock_guard<std::mutex> lock(_modeMutex);
+                _modes[player->GetGUID()].nearDungeonPortal = nearPortal;
             }
-
-            PhasingHandler::SetExclusivePhase(player, LonePhaseId, true);
-            return;
-        }
-
-        if (IsLone(player))
-        {
-            if (IsDungeonPortal(player, DUNGEON_PORTAL_ENTER_RANGE))
+            if (nearPortal)
             {
-                {
-                    std::lock_guard<std::mutex> lock(_modeMutex);
-                    _modes[player->GetGUID()].nearDungeonPortal = true;
-                }
                 if (player->GetPhaseShift().HasPhase(LonePhaseId))
-                    PhasingHandler::RemovePhase(player, LonePhaseId, false);
+                    PhasingHandler::RemovePhase(player, LonePhaseId, true);
                 PhasingHandler::OnMapChange(player);
                 PhasingHandler::OnAreaChange(player);
                 PhasingHandler::OnConditionChange(player);
@@ -241,7 +306,7 @@ namespace PlayerMode
         }
 
         if (player->GetPhaseShift().HasPhase(LonePhaseId))
-            PhasingHandler::RemovePhase(player, LonePhaseId, false);
+            PhasingHandler::RemovePhase(player, LonePhaseId, true);
         PhasingHandler::OnMapChange(player);
         PhasingHandler::OnAreaChange(player);
         PhasingHandler::OnConditionChange(player);
@@ -263,8 +328,7 @@ namespace PlayerMode
             || !player->GetMap() || !player->GetMap()->IsWorldMap())
             return;
 
-        bool currentlyNear = false;
-        bool stateChanged = false;
+        bool wasNear = false;
         {
             std::lock_guard<std::mutex> lock(_modeMutex);
             Data& data = _modes[player->GetGUID()];
@@ -273,20 +337,17 @@ namespace PlayerMode
                 return;
 
             data.portalCheckTimer = 0;
-            float const threshold = data.nearDungeonPortal
-                ? DUNGEON_PORTAL_LEAVE_RANGE
-                : DUNGEON_PORTAL_ENTER_RANGE;
-            currentlyNear = IsDungeonPortal(player, threshold);
-            if (currentlyNear == data.nearDungeonPortal)
-                return;
-
-            data.nearDungeonPortal = currentlyNear;
-            stateChanged = true;
+            wasNear = data.nearDungeonPortal;
         }
 
-        if (!stateChanged)
+        bool const currentlyNear = IsDungeonPortal(player, wasNear ? DUNGEON_PORTAL_LEAVE_RANGE : DUNGEON_PORTAL_ENTER_RANGE);
+        if (currentlyNear == wasNear)
             return;
 
+        {
+            std::lock_guard<std::mutex> lock(_modeMutex);
+            _modes[player->GetGUID()].nearDungeonPortal = currentlyNear;
+        }
         ApplyPhasing(player);
     }
 

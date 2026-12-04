@@ -48,6 +48,7 @@
 #include "CreatureAIRegistry.h"
 #include "CreatureGroups.h"
 #include "CreatureTextMgr.h"
+#include "DB2HotfixGenerator.h"
 #include "DB2Stores.h"
 #include "DatabaseEnv.h"
 #include "DayCycle.h"
@@ -89,6 +90,7 @@
 #include "PetitionMgr.h"
 #include "Player.h"
 #include "PlayerDump.h"
+#include "PlayerMode.h"
 #include "PoolMgr.h"
 #include "QuestMgr.h"
 #include "QuestPools.h"
@@ -1441,6 +1443,8 @@ bool World::SetInitialWorldSettings()
     sDB2Manager.LoadHotfixBlob(m_availableDbcLocaleMask);
     TC_LOG_INFO("server.loading", "Loading hotfix info...");
     sDB2Manager.LoadHotfixData(m_availableDbcLocaleMask);
+    DB2HotfixGenerator<PhaseEntry> phaseHotfixes(sPhaseStore);
+    phaseHotfixes.ApplyHotfix(PlayerMode::LonePhaseId, [](PhaseEntry* phase) { phase->Flags = 0; }, true);
     TC_LOG_INFO("server.loading", "Loading hotfix optional data...");
     sDB2Manager.LoadHotfixOptionalData(m_availableDbcLocaleMask);
     TC_LOG_INFO("server.loading", "Indexing loaded data stores...");

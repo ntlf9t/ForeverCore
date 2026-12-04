@@ -49,6 +49,9 @@ PhaseShift const AlwaysVisible = []
 
 inline PhaseFlags GetPhaseFlags(uint32 phaseId)
 {
+    if (phaseId == PlayerMode::LonePhaseId)
+        return PhaseFlags::None;
+
     if (PhaseEntry const* phase = sPhaseStore.LookupEntry(phaseId))
     {
         if (phase->GetFlags().HasFlag(PhaseEntryFlags::Cosmetic))
@@ -761,6 +764,9 @@ std::string PhasingHandler::FormatPhases(PhaseShift const& phaseShift)
 
 bool PhasingHandler::IsPersonalPhase(uint32 phaseId)
 {
+    if (phaseId == PlayerMode::LonePhaseId)
+        return false;
+
     if (PhaseEntry const* phase = sPhaseStore.LookupEntry(phaseId))
         return phase->GetFlags().HasFlag(PhaseEntryFlags::Personal);
 

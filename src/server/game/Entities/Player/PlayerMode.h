@@ -16,6 +16,7 @@
 #include <unordered_map>
 
 class Player;
+class GameObject;
 
 namespace PlayerMode
 {
@@ -51,6 +52,7 @@ namespace PlayerMode
     void ApplyPhasing(Player* player);
     void UpdatePortalPhasing(Player* player, uint32 diff);
     bool IsNearDungeonPortal(Player* player);
+    bool IsPortal(GameObject const* gameObject);
 
     bool IsLone(Player* player);
     bool IsVisitor(Player* player);

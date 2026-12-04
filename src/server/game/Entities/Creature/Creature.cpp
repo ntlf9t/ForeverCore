@@ -47,6 +47,7 @@
 #include "ObjectMgr.h"
 #include "PhasingHandler.h"
 #include "Player.h"
+#include "PlayerMode.h"
 #include "PoolMgr.h"
 #include "QueryPackets.h"
 #include "ScriptMgr.h"
@@ -1992,6 +1993,9 @@ bool Creature::LoadFromDB(ObjectGuid::LowType spawnId, Map* map, bool addToMap, 
         {
             for (auto itr = creatureBounds.first; itr != creatureBounds.second; ++itr)
             {
+                if (itr->second->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
+                    continue;
+
                 if (itr->second->IsAlive())
                 {
                     TC_LOG_DEBUG("maps", "Would have spawned {} but {} already exists", spawnId, creatureBounds.first->second->GetGUID().ToString());
@@ -2505,7 +2509,7 @@ void Creature::Respawn(bool force)
             _aggroGracePeriodExpired = false;
 
             uint32 poolid = GetCreatureData() ? GetCreatureData()->poolId : 0;
-            if (poolid)
+            if (poolid && !GetPhaseShift().HasPhase(PlayerMode::LonePhaseId))
                 sPoolMgr->UpdatePool<Creature>(GetMap()->GetPoolData(), poolid, GetSpawnId());
         }
         UpdateObjectVisibility();
@@ -2870,7 +2874,7 @@ bool Creature::_IsTargetAcceptable(Unit const* target) const
 
 void Creature::SaveRespawnTime(uint32 forceDelay)
 {
-    if (IsSummon() || !m_spawnId || GetPhaseShift().HasPersonalPhase()
+    if (IsSummon() || !m_spawnId || GetPhaseShift().HasPersonalPhase() || GetPhaseShift().HasPhase(PlayerMode::LonePhaseId)
         || (m_creatureData && !m_creatureData->dbData))
         return;
 

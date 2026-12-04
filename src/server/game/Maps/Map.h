@@ -433,6 +433,7 @@ class TC_GAME_API Map : public GridRefManager<NGridType>
 
         template<class T> void SwitchGridContainers(T* obj, bool on);
         std::unordered_map<ObjectGuid::LowType /*leaderSpawnId*/, CreatureGroup*> CreatureGroupHolder;
+        std::unordered_map<ObjectGuid::LowType /*leaderSpawnId*/, CreatureGroup*> LoneCreatureGroupHolder;
 
         void UpdateIteratorBack(Player* player);
 

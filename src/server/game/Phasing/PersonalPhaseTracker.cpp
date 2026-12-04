@@ -104,7 +104,7 @@ void PlayerPersonalPhasesTracker::SetGridUnloaded(uint32 gridId)
     }
 }
 
-void PlayerPersonalPhasesTracker::DespawnPhase(Map* map, PersonalPhaseSpawns& spawns)
+void PlayerPersonalPhasesTracker::DespawnPhase(Map*, PersonalPhaseSpawns& spawns)
 {
     for (WorldObject* obj : spawns.Objects)
         obj->AddObjectToRemoveList();
@@ -119,6 +119,14 @@ void PlayerPersonalPhasesTracker::DespawnPhase(Map* map, PersonalPhaseSpawns& sp
 
 void MultiPersonalPhaseTracker::LoadGrid(PhaseShift const& phaseShift, NGridType& grid, Map* map)
 {
+    if (map->IsWorldMap() && phaseShift.HasPhase(PlayerMode::LonePhaseId) && _sharedLoneGrids.insert(grid.GetGridId()).second)
+    {
+        PersonalPhaseGridLoader loader(grid, map, ObjectGuid::Empty);
+        loader.Load(PlayerMode::LonePhaseId);
+        if (loader.GetLoadedGameObjects())
+            map->Balance();
+    }
+
     if (!phaseShift.HasPersonalPhase())
         return;
 
@@ -130,8 +138,7 @@ void MultiPersonalPhaseTracker::LoadGrid(PhaseShift const& phaseShift, NGridType
         if (!phaseRef.IsPersonal())
             continue;
 
-        if (!sObjectMgr->HasPersonalSpawns(map->GetId(), map->GetDifficultyID(), phaseRef.Id)
-            && phaseRef.Id != PlayerMode::LonePhaseId)
+        if (!sObjectMgr->HasPersonalSpawns(map->GetId(), map->GetDifficultyID(), phaseRef.Id))
             continue;
 
         if (playerTracker.IsGridLoadedForPhase(grid.GetGridId(), phaseRef.Id))
@@ -151,6 +158,7 @@ void MultiPersonalPhaseTracker::LoadGrid(PhaseShift const& phaseShift, NGridType
 
 void MultiPersonalPhaseTracker::UnloadGrid(NGridType& grid)
 {
+    _sharedLoneGrids.erase(grid.GetGridId());
     for (auto itr = _playerData.begin(); itr != _playerData.end(); )
     {
         itr->second.SetGridUnloaded(grid.GetGridId());

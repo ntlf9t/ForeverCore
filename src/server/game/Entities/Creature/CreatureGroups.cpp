@@ -25,6 +25,7 @@
 #include "MotionMaster.h"
 #include "MovementGenerator.h"
 #include "ObjectMgr.h"
+#include "PlayerMode.h"
 #include "ZoneScript.h"
 
 FormationMgr::FormationMgr() = default;
@@ -40,7 +41,9 @@ void FormationMgr::AddCreatureToGroup(ObjectGuid::LowType leaderSpawnId, Creatur
 {
     Map* map = creature->GetMap();
 
-    auto [itr, isNew] = map->CreatureGroupHolder.try_emplace(leaderSpawnId, nullptr);
+    auto& groups = creature->GetPhaseShift().HasPhase(PlayerMode::LonePhaseId)
+        ? map->LoneCreatureGroupHolder : map->CreatureGroupHolder;
+    auto [itr, isNew] = groups.try_emplace(leaderSpawnId, nullptr);
     if (!isNew)
     {
         //Add member to an existing group
@@ -87,7 +90,10 @@ void FormationMgr::RemoveCreatureFromGroup(CreatureGroup* group, Creature* membe
         {
             Map* map = member->GetMap();
             TC_LOG_DEBUG("entities.unit", "Deleting group with InstanceID {}", map->GetInstanceId());
-            std::size_t erased = map->CreatureGroupHolder.erase(leaderSpawnId);
+            auto loneGroup = map->LoneCreatureGroupHolder.find(leaderSpawnId);
+            std::size_t erased = loneGroup != map->LoneCreatureGroupHolder.end() && loneGroup->second == group
+                ? map->LoneCreatureGroupHolder.erase(leaderSpawnId)
+                : map->CreatureGroupHolder.erase(leaderSpawnId);
             ASSERT(erased, "Not registered group " UI64FMTD " in map %u", leaderSpawnId, map->GetId());
         }
 
