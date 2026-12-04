@@ -21,6 +21,10 @@
 // item, that item's client spell (a dummy, a send-event, an aura on a nearby creature). Spawns and spell rows:
 // sql/custom/world/2026_11_28_00_world_forever_quest_mechanics.sql. INFERRED throughout: a sniff should replace it.
 //
+//   91770 Bark Bite: the poultice's aura soothes Fraxinus and grants his objective credit.
+//   92329 Drum Up Trouble: using the Empty Drum gives the chimaera objective credit; the original encounter is unknown.
+//   95273 Water of Hyjal: the tonic grants credit at the inferred Deadwood Den pool location.
+//   96558 Soldier's Solace: the Battle Cache grants the spirit credit on interaction; the original event is unknown.
 //   92015 Area Denial Skunks (Johun "Punchy" Dillas, Mount Hyjal): "gently expel" 6 skunks. Talking to a skunk shoos it
 //         off: it runs away from the player and is gone for two minutes. Credit 249845.
 //   92328 Siegecraft (Kaylaena Springwhisper): "give those gears on both sides a strong turn, and connect the battery
@@ -28,12 +32,15 @@
 //         credits.
 //   93567 Ends Meet (Veteran of the Third War 265375): Battle Memories (274795) sends event 104098; used near the
 //         veteran, it gives "Veteran's story told" (255777). The broken cannon of the text is not on the realm.
+//         The same event gives the Battle Recall (96550) credit near its veteran (255038).
 //   93747 Violence Into Verdure (Ketharas): Toss Enchanted Seeds (1287099, a dummy around the caster) near one of the
 //         three wrecks by the Loose Cog gives that machine's credit: ballista 262036, flying machine 266886, catapult
 //         266887.
 //   95602 Sickening Lights (Clubtoe, Riverglades): the Twilight Ritual Circles (262006, kill credit 272603 in their
 //         template) stand among the Twilight Ritualists; they do not fight back.
 //   Riverglades escorts: Hurley, Dunston and the Lost Horse follow the questing player to Curly, Cornelius and Benjy.
+//   91696 Open Season: a personal Barkskin Matriarch follows the player to Brerufa; the live escort path is unknown.
+//   96983 Yashiro's Windwalk: a personal Yashiro follows the player until Xarkul's objective is complete; the live event is unknown.
 //   A Small Favor uses the soulstone's client kill-credit spell. Twilight Keys use the same mechanism on spawned cages.
 //   Abominable Magics uses the catalyst's client dummy spell on cultists and ritual circles.
 //   Rise Up recruits nearby Ogre Miners. Rock 'em and Sock 'em starts a short, repeatable duel with G45-B4G.
@@ -44,8 +51,7 @@
 //         one, the high one).
 //   96303 Memory Mist (Thisalee Crow): Memory of the Mist (1292804) puts its aura on a nearby Wisp (273458; a condition
 //         picks them); the wisp is released (credit 264715) and drifts away. Nine wisps stand by the Ashen Soil.
-//   97010 Blind Vengeance (Maerion Thaelemaches): an Explosive Runeshard (1298707) that hits a Doomguard Xarkul (267439)
-//         gives "Explosive Runeshards detonated" (267462).
+//   97010 Blind Vengeance (Maerion Thaelemaches): the runeshard's event 104608 gives the signal credit.
 //   98252 A Void Path (Va'xug Firefure, Ashenvale): accepting the quest (or talking to Va'xug while on it, with no eye
 //         around) brings an Eye of Kilrogg (271181) that follows the player; at the road (the Wandering Protector's
 //         patrol, 165 yards west) it gives "Eye of Kilrogg guided to the road" (271182) and waits there for the
@@ -55,6 +61,8 @@
 #include "Creature.h"
 #include "CreatureAIImpl.h"
 #include "GameObject.h"
+#include "GameObjectAI.h"
+#include "Log.h"
 #include "MotionMaster.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
@@ -72,6 +80,90 @@ bool OnQuest(Player const* player, uint32 questId)
     return player && player->GetQuestStatus(questId) == QUEST_STATUS_INCOMPLETE;
 }
 }
+
+enum BarkBite
+{
+    QUEST_BARK_BITE = 91770,
+    NPC_FRAXINUS = 248366
+};
+
+class classic_spell_forever_herbal_soil_poultice : public SpellScript
+{
+    void HandleHit(SpellEffIndex /*effIndex*/)
+    {
+        Player* player = GetCaster()->ToPlayer();
+        Unit* target = GetHitUnit();
+        if (OnQuest(player, QUEST_BARK_BITE) && target && target->GetEntry() == NPC_FRAXINUS)
+            player->KilledMonsterCredit(NPC_FRAXINUS, target->GetGUID());
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(classic_spell_forever_herbal_soil_poultice::HandleHit, EFFECT_0, SPELL_EFFECT_APPLY_AURA);
+    }
+};
+
+enum WaterOfHyjal
+{
+    QUEST_WATER_OF_HYJAL = 95273,
+    NPC_SECRETS_OF_DEPTHS_CREDIT = 265026
+};
+
+class classic_spell_forever_barkskin_purification_tonic : public SpellScript
+{
+    bool AtDenPool(Player const* player) const
+    {
+        // The horizontal position is from a player trace; the height and radius are inferred.
+        return player && player->GetMapId() == 1 && player->GetExactDist2d(4896.20f, -2036.68f) <= 20.0f
+            && player->GetPositionZ() >= 1100.0f && player->GetPositionZ() <= 1150.0f;
+    }
+
+    SpellCastResult CheckCast()
+    {
+        Player* player = GetCaster()->ToPlayer();
+        return OnQuest(player, QUEST_WATER_OF_HYJAL) && AtDenPool(player) ? SPELL_CAST_OK : SPELL_FAILED_NOT_HERE;
+    }
+
+    void HandleAfterCast()
+    {
+        Player* player = GetCaster()->ToPlayer();
+        if (OnQuest(player, QUEST_WATER_OF_HYJAL) && AtDenPool(player))
+            player->KilledMonsterCredit(NPC_SECRETS_OF_DEPTHS_CREDIT);
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(classic_spell_forever_barkskin_purification_tonic::CheckCast);
+        AfterCast += SpellCastFn(classic_spell_forever_barkskin_purification_tonic::HandleAfterCast);
+    }
+};
+
+struct classic_go_forever_battle_cache : public GameObjectAI
+{
+    classic_go_forever_battle_cache(GameObject* gameObject) : GameObjectAI(gameObject) { }
+
+    bool OnGossipHello(Player* player) override
+    {
+        // The original spirit event is unknown; the cache stands at the recorded completion location.
+        if (OnQuest(player, 96558))
+            player->KilledMonsterCredit(255691);
+        return false;
+    }
+};
+
+class classic_event_forever_drum_up_trouble : public EventScript
+{
+public:
+    classic_event_forever_drum_up_trouble() : EventScript("classic_event_forever_drum_up_trouble") { }
+
+    void OnTrigger(WorldObject* object, WorldObject* invoker, uint32 /*eventId*/) override
+    {
+        Player* player = invoker ? invoker->ToPlayer() : nullptr;
+        GameObject* drum = object ? object->ToGameObject() : nullptr;
+        if (OnQuest(player, 92329) && drum && drum->GetEntry() == 573818)
+            player->KilledMonsterCredit(251488);
+    }
+};
 
 /*######
 ## 92015 Area Denial Skunks: Skunk 249476
@@ -191,7 +283,9 @@ enum EndsMeet
 {
     QUEST_ENDS_MEET             = 93567,
     NPC_VETERAN_ENDS_MEET       = 265375,
-    NPC_VETERANS_STORY_CREDIT   = 255777
+    NPC_VETERANS_STORY_CREDIT   = 255777,
+    QUEST_BATTLE_RECALL         = 96550,
+    NPC_VETERAN_BATTLE_RECALL   = 255038
 };
 
 class classic_event_forever_battle_memories : public EventScript
@@ -204,11 +298,13 @@ public:
         Player* player = invoker ? invoker->ToPlayer() : nullptr;
         if (!player && object)
             player = object->ToPlayer();
-        if (!OnQuest(player, QUEST_ENDS_MEET))
-            return;
+        if (OnQuest(player, QUEST_ENDS_MEET))
+            if (Creature* veteran = player->FindNearestCreature(NPC_VETERAN_ENDS_MEET, 50.0f))
+                player->KilledMonsterCredit(NPC_VETERANS_STORY_CREDIT, veteran->GetGUID());
 
-        if (Creature* veteran = player->FindNearestCreature(NPC_VETERAN_ENDS_MEET, 50.0f))
-            player->KilledMonsterCredit(NPC_VETERANS_STORY_CREDIT, veteran->GetGUID());
+        if (OnQuest(player, QUEST_BATTLE_RECALL))
+            if (Creature* veteran = player->FindNearestCreature(NPC_VETERAN_BATTLE_RECALL, 50.0f))
+                player->KilledMonsterCredit(NPC_VETERAN_BATTLE_RECALL, veteran->GetGUID());
     }
 };
 
@@ -360,6 +456,171 @@ private:
 
     ObjectGuid _playerGuid;
     uint32 _checkTimer;
+};
+
+/*######
+## 91696 Open Season: Barkskin Matriarch 244425
+######*/
+
+namespace
+{
+constexpr uint32 QUEST_OPEN_SEASON = 91696;
+constexpr uint32 NPC_BARKSKIN_MATRIARCH = 244425;
+constexpr uint32 NPC_BRERUFA = 256978;
+
+void StartPersonalQuestEscort(Player* player, uint32 questId, uint32 npcEntry)
+{
+    if (!OnQuest(player, questId))
+        return;
+
+    std::list<Creature*> escorts;
+    player->GetCreatureListWithEntryInGrid(escorts, npcEntry, 150.0f);
+    for (Creature* escort : escorts)
+        if (TempSummon* summon = escort->ToTempSummon())
+            if (summon->GetSummonerGUID() == player->GetGUID())
+                return;
+
+    if (!player->SummonCreature(npcEntry, player->GetPosition(), TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 20min, 0, 0, player->GetGUID()))
+        TC_LOG_ERROR("scripts", "Quest {}: failed to summon escort {} for player {}", questId, npcEntry, player->GetGUID().ToString());
+}
+}
+
+struct classic_npc_forever_barkskin_matriarch : public ScriptedAI
+{
+    classic_npc_forever_barkskin_matriarch(Creature* creature) : ScriptedAI(creature) { }
+
+    void OnQuestAccept(Player* player, Quest const* quest) override
+    {
+        if (quest->GetQuestId() == QUEST_OPEN_SEASON)
+            StartPersonalQuestEscort(player, QUEST_OPEN_SEASON, NPC_BARKSKIN_MATRIARCH);
+    }
+
+    bool OnGossipHello(Player* player) override
+    {
+        if (!me->IsSummon())
+            StartPersonalQuestEscort(player, QUEST_OPEN_SEASON, NPC_BARKSKIN_MATRIARCH);
+        return false;
+    }
+
+    void IsSummonedBy(WorldObject* summoner) override
+    {
+        Player* player = summoner->ToPlayer();
+        if (!OnQuest(player, QUEST_OPEN_SEASON))
+            return;
+
+        _isEscort = true;
+        _playerGuid = player->GetGUID();
+        me->RemoveNpcFlag(NPCFlags(UNIT_NPC_FLAG_QUESTGIVER | UNIT_NPC_FLAG_GOSSIP));
+        me->GetMotionMaster()->MoveFollow(player, 2.0f, float(M_PI));
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (_isEscort)
+        {
+            if (_checkTimer <= diff)
+            {
+                _checkTimer = 1000;
+                Player* player = ObjectAccessor::GetPlayer(*me, _playerGuid);
+                if (!OnQuest(player, QUEST_OPEN_SEASON))
+                {
+                    me->DespawnOrUnsummon();
+                    return;
+                }
+
+                if (me->IsWithinDistInMap(player, 40.0f) && me->FindNearestCreature(NPC_BRERUFA, 20.0f))
+                {
+                    player->GroupEventHappens(QUEST_OPEN_SEASON, me);
+                    me->DespawnOrUnsummon(5s);
+                    return;
+                }
+            }
+            else
+                _checkTimer -= diff;
+        }
+
+        ScriptedAI::UpdateAI(diff);
+    }
+
+private:
+    ObjectGuid _playerGuid;
+    uint32 _checkTimer = 1000;
+    bool _isEscort = false;
+};
+
+/*######
+## 96983 Yashiro's Windwalk: Yashiro 267121
+######*/
+
+namespace
+{
+constexpr uint32 QUEST_YASHIROS_WINDWALK = 96983;
+constexpr uint32 NPC_YASHIRO = 267121;
+constexpr uint32 OBJECTIVE_DOOMGUARD_XARKUL = 474651;
+}
+
+struct classic_npc_forever_yashiro : public ScriptedAI
+{
+    classic_npc_forever_yashiro(Creature* creature) : ScriptedAI(creature) { }
+
+    void OnQuestAccept(Player* player, Quest const* quest) override
+    {
+        if (quest->GetQuestId() == QUEST_YASHIROS_WINDWALK)
+            StartPersonalQuestEscort(player, QUEST_YASHIROS_WINDWALK, NPC_YASHIRO);
+    }
+
+    bool OnGossipHello(Player* player) override
+    {
+        if (!me->IsSummon())
+            StartPersonalQuestEscort(player, QUEST_YASHIROS_WINDWALK, NPC_YASHIRO);
+        return false;
+    }
+
+    void IsSummonedBy(WorldObject* summoner) override
+    {
+        Player* player = summoner->ToPlayer();
+        if (!OnQuest(player, QUEST_YASHIROS_WINDWALK))
+            return;
+
+        _isEscort = true;
+        _playerGuid = player->GetGUID();
+        me->RemoveNpcFlag(NPCFlags(UNIT_NPC_FLAG_QUESTGIVER | UNIT_NPC_FLAG_GOSSIP));
+        me->GetMotionMaster()->MoveFollow(player, 2.0f, float(M_PI));
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (_isEscort)
+        {
+            if (_checkTimer <= diff)
+            {
+                _checkTimer = 1000;
+                Player* player = ObjectAccessor::GetPlayer(*me, _playerGuid);
+                if (!OnQuest(player, QUEST_YASHIROS_WINDWALK))
+                {
+                    me->DespawnOrUnsummon();
+                    return;
+                }
+
+                if (me->IsWithinDistInMap(player, 40.0f) &&
+                    player->GetQuestObjectiveData(QUEST_YASHIROS_WINDWALK, OBJECTIVE_DOOMGUARD_XARKUL) >= 1)
+                {
+                    player->AreaExploredOrEventHappens(QUEST_YASHIROS_WINDWALK);
+                    me->DespawnOrUnsummon(5s);
+                    return;
+                }
+            }
+            else
+                _checkTimer -= diff;
+        }
+
+        ScriptedAI::UpdateAI(diff);
+    }
+
+private:
+    ObjectGuid _playerGuid;
+    uint32 _checkTimer = 1000;
+    bool _isEscort = false;
 };
 
 /*######
@@ -574,25 +835,19 @@ class classic_spell_forever_memory_of_the_mist : public SpellScript
 enum BlindVengeance
 {
     QUEST_BLIND_VENGEANCE           = 97010,
-    NPC_DOOMGUARD_XARKUL            = 267439,
     NPC_RUNESHARDS_DETONATED_CREDIT = 267462
 };
 
-class classic_spell_forever_explosive_runeshard : public SpellScript
+class classic_event_forever_explosive_runeshard : public EventScript
 {
-    void HandleHit(SpellEffIndex /*effIndex*/)
-    {
-        Player* player = GetCaster()->ToPlayer();
-        Unit* target = GetHitUnit();
-        if (!target || target->GetEntry() != NPC_DOOMGUARD_XARKUL || !OnQuest(player, QUEST_BLIND_VENGEANCE))
-            return;
+public:
+    classic_event_forever_explosive_runeshard() : EventScript("classic_event_forever_explosive_runeshard") { }
 
-        player->KilledMonsterCredit(NPC_RUNESHARDS_DETONATED_CREDIT, target->GetGUID());
-    }
-
-    void Register() override
+    void OnTrigger(WorldObject* /*object*/, WorldObject* invoker, uint32 /*eventId*/) override
     {
-        OnEffectHitTarget += SpellEffectFn(classic_spell_forever_explosive_runeshard::HandleHit, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+        Player* player = invoker ? invoker->ToPlayer() : nullptr;
+        if (OnQuest(player, QUEST_BLIND_VENGEANCE))
+            player->KilledMonsterCredit(NPC_RUNESHARDS_DETONATED_CREDIT);
     }
 };
 
@@ -706,19 +961,25 @@ private:
 
 void AddSC_classic_forever_quest_mechanics()
 {
+    RegisterSpellScript(classic_spell_forever_herbal_soil_poultice);
+    RegisterSpellScript(classic_spell_forever_barkskin_purification_tonic);
+    RegisterGameObjectAI(classic_go_forever_battle_cache);
+    new classic_event_forever_drum_up_trouble();
     RegisterCreatureAI(classic_npc_forever_area_denial_skunk);
     RegisterCreatureAI(classic_npc_forever_siegecraft_glaive_thrower);
     new classic_event_forever_battle_memories();
     RegisterSpellScript(classic_spell_forever_toss_enchanted_seeds);
     RegisterCreatureAI(classic_npc_forever_twilight_ritual_circle);
     RegisterCreatureAI(classic_npc_forever_riverglades_escort);
+    RegisterCreatureAI(classic_npc_forever_barkskin_matriarch);
+    RegisterCreatureAI(classic_npc_forever_yashiro);
     RegisterSpellScript(classic_spell_forever_crystal_catalyst);
     RegisterCreatureAI(classic_npc_forever_riverglades_ogre_miner);
     RegisterCreatureAI(classic_npc_forever_g45_b4g);
     RegisterCreatureAI(classic_npc_forever_sleebo_fizzlespout);
     RegisterSpellScript(classic_spell_forever_drawing_kit);
     RegisterSpellScript(classic_spell_forever_memory_of_the_mist);
-    RegisterSpellScript(classic_spell_forever_explosive_runeshard);
+    new classic_event_forever_explosive_runeshard();
     RegisterCreatureAI(classic_npc_forever_vaxug_firefure);
     RegisterCreatureAI(classic_npc_forever_void_path_eye);
 }

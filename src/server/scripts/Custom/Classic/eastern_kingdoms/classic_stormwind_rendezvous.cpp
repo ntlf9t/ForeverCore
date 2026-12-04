@@ -31,7 +31,6 @@
 #include "DB2Stores.h"
 #include "GameObject.h"
 #include "GossipDef.h"
-#include "Group.h"
 #include "Map.h"
 #include "MotionMaster.h"
 #include "Player.h"
@@ -284,9 +283,6 @@ struct classic_npc_squire_rowe : public ScriptedAI
 
     bool OnGossipHello(Player* player) override
     {
-        if (player->GetQuestStatus(QUEST_STORMWIND_RENDEZVOUS) == QUEST_STATUS_INCOMPLETE)
-            player->AreaExploredOrEventHappens(QUEST_STORMWIND_RENDEZVOUS);
-
         if (ClassicIsQuestDone(player, QUEST_STORMWIND_RENDEZVOUS))
             player->PrepareQuestMenu(me->GetGUID());
 
@@ -316,8 +312,11 @@ struct classic_npc_squire_rowe : public ScriptedAI
         switch (action)
         {
             case GOSSIP_ACTION_INFO_DEF:
-                if (ClassicIsQuestDone(player, QUEST_STORMWIND_RENDEZVOUS))
+                if (!m_bEventProcessed && !m_bWindsorUp && ClassicIsQuestDone(player, QUEST_STORMWIND_RENDEZVOUS)
+                    && !ClassicIsQuestDone(player, QUEST_THE_GREAT_MASQUERADE))
                 {
+                    m_uiStep = 0;
+                    m_uiTimer = 2000;
                     m_bEventProcessed = true;
                     m_playerGuid = player->GetGUID();
                     me->SetWalk(false);
@@ -536,21 +535,8 @@ struct classic_npc_reginald_windsor : public ScriptedAI
 
     void CompleteQuest()
     {
-        Player* player = GetPlayer();
-        if (!player)
-            return;
-
-        if (Group* group = player->GetGroup())
-        {
-            for (GroupReference const& groupRef : group->GetMembers())
-            {
-                Player* member = groupRef.GetSource();
-                if (member->GetQuestStatus(QUEST_THE_GREAT_MASQUERADE) == QUEST_STATUS_INCOMPLETE)
-                    member->CompleteQuest(QUEST_THE_GREAT_MASQUERADE);
-            }
-        }
-        else if (player->GetQuestStatus(QUEST_THE_GREAT_MASQUERADE) == QUEST_STATUS_INCOMPLETE)
-            player->CompleteQuest(QUEST_THE_GREAT_MASQUERADE);
+        if (Player* player = GetPlayer())
+            player->GroupEventHappens(QUEST_THE_GREAT_MASQUERADE, me);
     }
 
     static void MoveHome(Creature* creature)
@@ -654,6 +640,11 @@ struct classic_npc_reginald_windsor : public ScriptedAI
         if (quest->GetQuestId() != QUEST_THE_GREAT_MASQUERADE)
             return;
 
+        StartMarch(player);
+    }
+
+    void StartMarch(Player* player)
+    {
         BeginQuest = true;
         QuestAccepted = true;
         GreetPlayer = false;
@@ -848,8 +839,11 @@ struct classic_npc_reginald_windsor : public ScriptedAI
                     if (Player* player = GetPlayer())
                     {
                         me->SetFacingToObject(player);
-                        me->SetNpcFlag(UNIT_NPC_FLAG_QUESTGIVER);
                         ClassicScriptText(SAY_WINDSOR2, me, player);
+                        if (player->GetQuestStatus(QUEST_THE_GREAT_MASQUERADE) == QUEST_STATUS_INCOMPLETE)
+                            StartMarch(player);
+                        else
+                            me->SetNpcFlag(UNIT_NPC_FLAG_QUESTGIVER);
                     }
                     GreetPlayer = false;
                 }

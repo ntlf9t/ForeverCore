@@ -1,7 +1,7 @@
 SET NAMES utf8mb4;
 -- 孤勇 Buff 统一为单个 931001 光环：
---   effect 0: 玻璃大炮伤害  effect 1: 玻璃大炮减伤
---   effect 2: 永久伤害      effect 3: 永久减伤
+--   effect 0: 玻璃大炮伤害  effect 1: 玻璃大炮承伤
+--   effect 2: 永久伤害      effect 3: 永久承伤
 --   effect 4: 永久生命
 
 DELETE FROM hotfixes.hotfix_data WHERE (TableHash=1187407512 AND RecordId BETWEEN 931001 AND 931006)
@@ -80,7 +80,7 @@ FROM hotfixes.tmp_lone_spell_misc LIMIT 1;
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 4914153 WHERE ID = 931001;
 UPDATE hotfixes.spell_misc SET Attributes1 = -2147483648 WHERE ID = 931001;
 UPDATE hotfixes.spell_misc SET Attributes6 = Attributes6 | 1024 WHERE ID = 931001;
-UPDATE hotfixes.spell_misc SET Attributes8 = Attributes8 | 4096 WHERE ID = 931001;
+UPDATE hotfixes.spell_misc SET Attributes9 = Attributes9 | 4096 WHERE ID = 931001;
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 4914153 WHERE ID = 931007;
 UPDATE hotfixes.spell_misc SET Attributes6 = Attributes6 | 1024 WHERE ID = 931007;
 UPDATE hotfixes.spell_misc SET SpellIconFileDataID = 4914153 WHERE ID = 931008;
@@ -127,10 +127,10 @@ VALUES (931008,0,0,0,0,1,931008,70938);
 
 INSERT INTO hotfixes.hotfix_blob (TableHash,RecordId,locale,`Blob`,VerifiedBuild) VALUES
 (3776013982,931001,'enUS',CONCAT(
-  CHAR(0),CHAR(0),'Glass Cannon: damage +$s1%, damage taken +$s2%. Lone: damage +$s3%, damage taken +$s4%, health +$s5%.',
+  CHAR(0),CHAR(0),'Glass Cannon: damage +$w1%, damage taken +$w2%. Lone: damage +$w3%, damage taken +$w4%, health +$w5%.',
   CHAR(0)),70938),
 (3776013982,931001,'zhCN',CONCAT(
-  CHAR(0),CHAR(0),'玻璃大炮：伤害 +$s1%，减伤 +$s2%。孤勇模式加成：伤害 +$s3%，减伤 +$s4%，生命 +$s5%。',
+  CHAR(0),CHAR(0),'玻璃大炮：伤害 +$w1%，承伤 +$w2%。孤勇模式加成：伤害 +$w3%，承伤 +$w4%，生命 +$w5%。',
   CHAR(0)),70938),
 (3776013982,931007,'enUS',CONCAT(CHAR(0),CHAR(0),'Allows entering the lone world without gaining lone effects.',CHAR(0)),70938),
 (3776013982,931007,'zhCN',CONCAT(CHAR(0),CHAR(0),'允许进入孤勇位面，不获得任何孤勇属性。',CHAR(0)),70938),

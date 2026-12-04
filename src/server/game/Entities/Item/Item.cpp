@@ -90,8 +90,7 @@ void AddItemsSetItem(Player* player, Item const* item)
     if (set->RequiredSkill && player->GetSkillValue(set->RequiredSkill) < set->RequiredSkillRank)
         return;
 
-    if (set->SetFlags & ITEM_SET_FLAG_LEGACY_INACTIVE)
-        return;
+    // Classic 1.60 keeps legacy item-set bonuses active even when retail data marks them inactive.
 
     // Check player level for heirlooms
     if (sDB2Manager.GetHeirloomByItemId(item->GetEntry()))
