@@ -187,13 +187,41 @@ struct classic_npc_twiggy_flathead : public ScriptedAI
         _emoteTimer = 1000;
         _step = 0;
         _challengerCount = 0;
+        _challengerDefeatedCount = 0;
         _challengerDeathTimer = 0;
 
         _playerGUID.Clear();
-        _bigWillGUID.Clear();
 
+        for (uint8 i = 0; i < 6; ++i)
+        {
+            if (!_affrayChallenger[i].IsEmpty())
+                if (Creature* challenger = ObjectAccessor::GetCreature(*me, _affrayChallenger[i]))
+                    challenger->DespawnOrUnsummon();
+
+            _affrayChallenger[i].Clear();
+            _challengerDefeated[i] = false;
+        }
+
+        if (!_bigWillGUID.IsEmpty())
+            if (Creature* bigWill = ObjectAccessor::GetCreature(*me, _bigWillGUID))
+                bigWill->DespawnOrUnsummon();
+
+        _bigWillGUID.Clear();
+    }
+
+    void CleanupEvent()
+    {
         for (ObjectGuid& guid : _affrayChallenger)
+        {
+            if (Creature* challenger = ObjectAccessor::GetCreature(*me, guid))
+                challenger->DespawnOrUnsummon();
             guid.Clear();
+        }
+
+        if (Creature* bigWill = ObjectAccessor::GetCreature(*me, _bigWillGUID))
+            bigWill->DespawnOrUnsummon();
+
+        _bigWillGUID.Clear();
     }
 
     void Reset() override
@@ -217,6 +245,7 @@ struct classic_npc_twiggy_flathead : public ScriptedAI
         {
             _eventInProgress = true;
             _playerGUID = player->GetGUID();
+            player->AreaExploredOrEventHappens(1719);
             ClassicScriptText(SAY_TWIGGY_BEGIN, me, player);
             return true;
         }
@@ -260,15 +289,18 @@ struct classic_npc_twiggy_flathead : public ScriptedAI
         {
             if (_challengerDeathTimer <= diff)
             {
-                for (ObjectGuid& guid : _affrayChallenger)
+                for (uint8 i = 0; i < 6; ++i)
                 {
+                    ObjectGuid& guid = _affrayChallenger[i];
                     Creature* challenger = ObjectAccessor::GetCreature(*me, guid);
-                    if (challenger && !challenger->IsAlive() && challenger->isDead())
+                    if (!_challengerDefeated[i] && i < _challengerCount && (!challenger || challenger->isDead()))
                     {
+                        _challengerDefeated[i] = true;
+                        ++_challengerDefeatedCount;
                         ClassicScriptText(SAY_TWIGGY_DOWN, me);
-                        challenger->RemoveCorpse();
+                        if (challenger)
+                            challenger->RemoveCorpse();
                         guid.Clear();
-                        continue;
                     }
                 }
                 _challengerDeathTimer = 2500;
@@ -283,6 +315,7 @@ struct classic_npc_twiggy_flathead : public ScriptedAI
 
             if (!player || player->isDead())
             {
+                CleanupEvent();
                 Reset();
                 return;     // VMaNGOS falls through into the step switch after Reset(), which re-summons the challengers
             }
@@ -310,20 +343,33 @@ struct classic_npc_twiggy_flathead : public ScriptedAI
                         ++_step;
                     break;
                 case 2:
+                    if (_challengerDefeatedCount != 6)
+                    {
+                        _eventTimer = 1000;
+                        break;
+                    }
+
                     if (Creature* bigWill = me->SummonCreature(NPC_BIG_WILL, -1713.79f, -4342.09f, 6.05f, 6.15f, TEMPSUMMON_TIMED_OR_DEAD_DESPAWN, 300s))
                     {
                         _bigWillGUID = bigWill->GetGUID();
                         bigWill->SetFaction(FACTION_TWIGGY_FRIENDLY);
                         bigWill->GetMotionMaster()->MovePoint(0, -1682.31f, -4329.68f, 2.78f);
+                        _eventTimer = 15000;
+                        ++_step;
                     }
-                    _eventTimer = 15000;
-                    ++_step;
+                    else
+                    {
+                        TC_LOG_ERROR("scripts", "classic_npc_twiggy_flathead cannot summon Big Will.");
+                        _eventTimer = 1000;
+                    }
                     break;
                 case 3:
                     if (Creature* bigWill = ObjectAccessor::GetCreature(*me, _bigWillGUID))
                     {
                         bigWill->SetFaction(FACTION_TWIGGY_CREATURE);
                         ClassicScriptText(SAY_BIG_WILL_READY, bigWill);
+                        if (Player* player = ObjectAccessor::GetPlayer(*me, _playerGUID))
+                            bigWill->AI()->AttackStart(player);
                     }
                     _eventTimer = 5000;
                     ++_step;
@@ -334,11 +380,13 @@ struct classic_npc_twiggy_flathead : public ScriptedAI
                     if (bigWill && bigWill->isDead())
                     {
                         ClassicScriptText(SAY_TWIGGY_OVER, me);
+                        CleanupEvent();
                         Reset();
                         return;
                     }
                     else if (!bigWill)
                     {
+                        CleanupEvent();
                         Reset();
                         return;
                     }
@@ -387,12 +435,14 @@ private:
     uint32 _eventTimer;
     uint32 _step;
     uint32 _challengerCount;
+    uint32 _challengerDefeatedCount;
     uint32 _challengerDeathTimer;
     uint32 _emoteTimer;
 
     ObjectGuid _playerGUID;
     ObjectGuid _bigWillGUID;
     ObjectGuid _affrayChallenger[6];
+    bool _challengerDefeated[6];
 };
 
 // Areatrigger 522, the Affray ring (VMaNGOS at_twiggy_flathead): a player with The Affray (1719) still open who steps into the
