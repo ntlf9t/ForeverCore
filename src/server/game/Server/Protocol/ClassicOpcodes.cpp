@@ -143,6 +143,16 @@ bool ClassicOpcodes::IsBuild70425OrLater()
     return later;
 }
 
+bool ClassicOpcodes::IsBuild71139OrLater()
+{
+    static bool const later = []()
+    {
+        std::shared_ptr<Realm const> realm = sRealmList->GetCurrentRealm();
+        return realm && realm->Build >= 71139;
+    }();
+    return later;
+}
+
 // Client 1.60.1.70755 (2026-11-03, Battle.net pre-install for the 4 November launch) added messages to the main groups. The 70707
 // numbers stay the base; a 70755 client's numbers are mapped to them per connection, so 70707 and older clients keep working on the
 // same realm. Each config list holds the 70755 numbers (full opcode, hex like 0x4400C3 or decimal) of messages that are new in 70755:

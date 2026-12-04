@@ -16,6 +16,7 @@
  */
 
 #include "EquipmentSetPackets.h"
+#include "ClassicOpcodes.h"
 #include "PacketOperators.h"
 
 namespace WorldPackets::EquipmentSet
@@ -47,6 +48,8 @@ WorldPacket const* LoadEquipmentSet::Write()
         }
 
         _worldPacket.append(equipSet->Enchants.data(), equipSet->Enchants.size());
+        if (ClassicOpcodes::IsBuild71139OrLater())
+            _worldPacket << int32(0);
 
         _worldPacket << int32(equipSet->SecondaryShoulderApparanceID);
         _worldPacket << int32(equipSet->SecondaryShoulderSlot);
@@ -83,6 +86,11 @@ void SaveEquipmentSet::Read()
 
     _worldPacket >> Set.Enchants[0];
     _worldPacket >> Set.Enchants[1];
+    if (ClassicOpcodes::IsBuild71139OrLater())
+    {
+        int32 unusedEnchantId = 0;
+        _worldPacket >> unusedEnchantId;
+    }
 
     _worldPacket >> Set.SecondaryShoulderApparanceID;
     _worldPacket >> Set.SecondaryShoulderSlot;

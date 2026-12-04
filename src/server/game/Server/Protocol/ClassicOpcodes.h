@@ -49,6 +49,9 @@ namespace ClassicOpcodes
     /// (only DLLs changed in CASC), same client strings except build number and date, same RTTI types as 70425
     TC_GAME_API bool IsBuild70425OrLater();
 
+    /// client 71139 or later: equipment sets include a third weapon enchant slot
+    TC_GAME_API bool IsBuild71139OrLater();
+
     /// server opcodes whose Classic number is not known yet and that crash the client when sent with the shifted retail number
     /// (clientBuild: this connection's build; clients from Classic.Build70790.FirstBuild on also skip Classic.Build70790.BlockedServerMessages)
     TC_GAME_API bool IsServerOpcodeBlocked(uint32 coreOpcode, uint32 clientBuild = 0);
