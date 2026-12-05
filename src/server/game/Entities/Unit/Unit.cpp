@@ -859,7 +859,19 @@ bool Unit::HasBreakableByDamageCrowdControlAura(Unit const* excludeCasterChannel
     return false;
 }
 
-/*static*/ void Unit::DealDamageMods(Unit const* attacker, Unit const* victim, uint32& damage, uint32* absorb)
+namespace
+{
+// Soul Link transfers part of a hit on the warlock; it isn't a new hit scaled to the demon.
+Unit const* GetDamageScalingTarget(Unit const* victim, SpellInfo const* spell)
+{
+    if (spell && spell->Id == 25228 && victim->IsPet())
+        if (Unit const* owner = victim->GetOwner(); owner && owner->IsPlayer())
+            return owner;
+
+    return victim;
+}
+
+void ApplyDamageMods(Unit const* attacker, Unit const* victim, Unit const* scalingTarget, uint32& damage, uint32* absorb)
 {
     if (!victim || !victim->IsAlive() || victim->HasUnitState(UNIT_STATE_IN_FLIGHT) || (victim->GetTypeId() == TYPEID_UNIT && victim->ToCreature()->IsEvadingAttacks()))
     {
@@ -870,7 +882,13 @@ bool Unit::HasBreakableByDamageCrowdControlAura(Unit const* excludeCasterChannel
     }
 
     if (attacker)
-        damage *= attacker->GetDamageMultiplierForTarget(victim);
+        damage *= attacker->GetDamageMultiplierForTarget(scalingTarget);
+}
+}
+
+/*static*/ void Unit::DealDamageMods(Unit const* attacker, Unit const* victim, uint32& damage, uint32* absorb)
+{
+    ApplyDamageMods(attacker, victim, victim, damage, absorb);
 }
 
 /*static*/ AuraEffectVector Unit::CopyAuraEffectList(Unit::AuraEffectList const& list)
@@ -889,8 +907,9 @@ TC_GAME_API std::atomic<uint64> g_classicRageHitGained(0);
 {
     uint32 damageDone = damage;
     uint32 damageTaken = damage;
+    Unit const* scalingTarget = GetDamageScalingTarget(victim, spellProto);
     if (attacker)
-        damageTaken = damage / victim->GetHealthMultiplierForTarget(attacker);
+        damageTaken = damage / scalingTarget->GetHealthMultiplierForTarget(attacker);
 
     // call script hooks
     {
@@ -915,7 +934,7 @@ TC_GAME_API std::atomic<uint64> g_classicRageHitGained(0);
         if (tmpDamage != damageTaken)
         {
             if (attacker)
-                damageDone = tmpDamage * victim->GetHealthMultiplierForTarget(attacker);
+                damageDone = tmpDamage * scalingTarget->GetHealthMultiplierForTarget(attacker);
             else
                 damageDone = tmpDamage;
 
@@ -2315,7 +2334,7 @@ static bool IsClassicPiercedBinaryTick(SpellInfo const* spellInfo)
             }
 
             uint32 split_absorb = 0;
-            Unit::DealDamageMods(damageInfo.GetAttacker(), caster, splitDamage, &split_absorb);
+            ApplyDamageMods(damageInfo.GetAttacker(), caster, GetDamageScalingTarget(caster, (*itr)->GetSpellInfo()), splitDamage, &split_absorb);
 
             // sparring
             if (Creature* victimCreature = damageInfo.GetVictim()->ToCreature())
