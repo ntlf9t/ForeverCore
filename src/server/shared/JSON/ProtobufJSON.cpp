@@ -210,6 +210,7 @@ private:
     std::stack<google::protobuf::FieldDescriptor const*> _state;
     std::stack<google::protobuf::Message*> _objectState;
     std::vector<std::string> _errors;
+    uint32 _ignoredDepth = 0;
 };
 
 bool Deserializer::ReadMessage(std::string_view json, google::protobuf::Message* message)
@@ -228,11 +229,14 @@ bool Deserializer::ReadMessage(std::string_view json, google::protobuf::Message*
 
 bool Deserializer::Key(Ch const* str, rapidjson::SizeType /*length*/, bool /*copy*/)
 {
+    if (_ignoredDepth)
+        return true;
+
     google::protobuf::FieldDescriptor const* field = _objectState.top()->GetDescriptor()->FindFieldByName(str);
     if (!field)
     {
-        _errors.push_back(Trinity::StringFormat("Message {} has no field {}.", _objectState.top()->GetTypeName(), str));
-        return false;
+        _state.push(nullptr);
+        return true;
     }
 
     _state.push(field);
@@ -241,6 +245,15 @@ bool Deserializer::Key(Ch const* str, rapidjson::SizeType /*length*/, bool /*cop
 
 bool Deserializer::Null()
 {
+    if (_ignoredDepth)
+        return true;
+
+    if (!_state.top())
+    {
+        _state.pop();
+        return true;
+    }
+
     _state.pop();
     return true;
 }
@@ -255,6 +268,15 @@ bool Deserializer::Null()
 
 bool Deserializer::Bool(bool b)
 {
+    if (_ignoredDepth)
+        return true;
+
+    if (!_state.top())
+    {
+        _state.pop();
+        return true;
+    }
+
     if (!CheckType(google::protobuf::FieldDescriptor::CPPTYPE_BOOL))
         return false;
 
@@ -264,6 +286,15 @@ bool Deserializer::Bool(bool b)
 
 bool Deserializer::Int(int32 i)
 {
+    if (_ignoredDepth)
+        return true;
+
+    if (!_state.top())
+    {
+        _state.pop();
+        return true;
+    }
+
     if (!CheckType(google::protobuf::FieldDescriptor::CPPTYPE_INT32))
         return false;
 
@@ -273,6 +304,15 @@ bool Deserializer::Int(int32 i)
 
 bool Deserializer::Uint(uint32 i)
 {
+    if (_ignoredDepth)
+        return true;
+
+    if (!_state.top())
+    {
+        _state.pop();
+        return true;
+    }
+
     google::protobuf::FieldDescriptor const* field = _state.top();
     google::protobuf::Message* message = _objectState.top();
     switch (field->cpp_type())
@@ -302,6 +342,15 @@ bool Deserializer::Uint(uint32 i)
 
 bool Deserializer::Int64(int64 i)
 {
+    if (_ignoredDepth)
+        return true;
+
+    if (!_state.top())
+    {
+        _state.pop();
+        return true;
+    }
+
     if (!CheckType(google::protobuf::FieldDescriptor::CPPTYPE_INT64))
         return false;
 
@@ -311,6 +360,15 @@ bool Deserializer::Int64(int64 i)
 
 bool Deserializer::Uint64(uint64 i)
 {
+    if (_ignoredDepth)
+        return true;
+
+    if (!_state.top())
+    {
+        _state.pop();
+        return true;
+    }
+
     if (!CheckType(google::protobuf::FieldDescriptor::CPPTYPE_UINT64))
         return false;
 
@@ -320,6 +378,15 @@ bool Deserializer::Uint64(uint64 i)
 
 bool Deserializer::Double(double d)
 {
+    if (_ignoredDepth)
+        return true;
+
+    if (!_state.top())
+    {
+        _state.pop();
+        return true;
+    }
+
     google::protobuf::FieldDescriptor const* field = _state.top();
     google::protobuf::Message* message = _objectState.top();
     switch (field->cpp_type())
@@ -340,6 +407,15 @@ bool Deserializer::Double(double d)
 
 bool Deserializer::String(Ch const* str, rapidjson::SizeType /*length*/, bool /*copy*/)
 {
+    if (_ignoredDepth)
+        return true;
+
+    if (!_state.top())
+    {
+        _state.pop();
+        return true;
+    }
+
     google::protobuf::FieldDescriptor const* field = _state.top();
     google::protobuf::Message* message = _objectState.top();
     switch (field->cpp_type())
@@ -357,6 +433,11 @@ bool Deserializer::String(Ch const* str, rapidjson::SizeType /*length*/, bool /*
             break;
         }
         case google::protobuf::FieldDescriptor::CPPTYPE_STRING:
+            if (field->type() == google::protobuf::FieldDescriptor::TYPE_BYTES)
+            {
+                _errors.emplace_back("Expected field type to be bytes but got string instead.");
+                return false;
+            }
             SET_FIELD(message, field, String, str);
             break;
         default:
@@ -369,6 +450,12 @@ bool Deserializer::String(Ch const* str, rapidjson::SizeType /*length*/, bool /*
 
 bool Deserializer::StartObject()
 {
+    if (_ignoredDepth || (!_state.empty() && !_state.top()))
+    {
+        ++_ignoredDepth;
+        return true;
+    }
+
     // not a root object
     if (!_state.empty())
     {
@@ -392,6 +479,13 @@ bool Deserializer::StartObject()
 
 bool Deserializer::EndObject(rapidjson::SizeType /*memberCount*/)
 {
+    if (_ignoredDepth)
+    {
+        if (!--_ignoredDepth)
+            _state.pop();
+        return true;
+    }
+
     if (!_state.empty() && !_state.top()->is_repeated())
         _state.pop();
 
@@ -401,6 +495,12 @@ bool Deserializer::EndObject(rapidjson::SizeType /*memberCount*/)
 
 bool Deserializer::StartArray()
 {
+    if (_ignoredDepth || (!_state.empty() && !_state.top()))
+    {
+        ++_ignoredDepth;
+        return true;
+    }
+
     if (_state.empty())
     {
         _errors.emplace_back("Root cannot be an array.");
@@ -430,6 +530,13 @@ bool Deserializer::CheckType(google::protobuf::FieldDescriptor::CppType expected
 
 bool Deserializer::EndArray(rapidjson::SizeType /*memberCount*/)
 {
+    if (_ignoredDepth)
+    {
+        if (!--_ignoredDepth)
+            _state.pop();
+        return true;
+    }
+
     _state.pop();
     return true;
 }
