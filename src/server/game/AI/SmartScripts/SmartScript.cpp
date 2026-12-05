@@ -3700,6 +3700,15 @@ void SmartScript::ProcessEvent(SmartScriptHolder& e, Unit* unit, uint32 var0, ui
             ProcessAction(e, unit, var0);
             break;
         }
+        case SMART_EVENT_FRIENDLY_HEALTH_MISSING:
+        {
+            if (!me || !me->IsEngaged())
+                return;
+
+            if (Unit* target = DoSelectLowestHpFriendly(float(e.event.friendlyHealthMissing.radius), e.event.friendlyHealthMissing.missingHealth))
+                ProcessTimedAction(e, e.event.friendlyHealthMissing.repeatMin, e.event.friendlyHealthMissing.repeatMax, target);
+            break;
+        }
         case SMART_EVENT_FRIENDLY_HEALTH_PCT:
         {
             // Forever: classic healers only heal allies while engaged themselves (reverts upstream 1248bdffcb for this event)
@@ -3921,6 +3930,7 @@ void SmartScript::UpdateTimer(SmartScriptHolder& e, uint32 const diff)
             case SMART_EVENT_HAS_AURA:
             case SMART_EVENT_TARGET_BUFFED:
             case SMART_EVENT_FRIENDLY_HEALTH_PCT:
+            case SMART_EVENT_FRIENDLY_HEALTH_MISSING:
             case SMART_EVENT_DISTANCE_CREATURE:
             case SMART_EVENT_DISTANCE_GAMEOBJECT:
             {

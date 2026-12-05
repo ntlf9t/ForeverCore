@@ -192,8 +192,9 @@ enum SMART_EVENT
     SMART_EVENT_ON_AURA_APPLIED          = 89,      // SpellID, CooldownMin, CooldownMax
     SMART_EVENT_ON_AURA_REMOVED          = 90,      // SpellID, CooldownMin, CooldownMax
     SMART_EVENT_VICTIM_ROOTED            = 91,      // RepeatMin, RepeatMax (classic: VMaNGOS EVENT_T_VICTIM_ROOTED, the victim is the invoker)
+    SMART_EVENT_FRIENDLY_HEALTH_MISSING  = 92,      // MissingHealth, Radius, RepeatMin, RepeatMax; selected ally is the invoker
 
-    SMART_EVENT_END                      = 92
+    SMART_EVENT_END                      = 93
 };
 
 struct SmartEvent
@@ -407,6 +408,14 @@ struct SmartEvent
             uint32 repeatMax;
             uint32 radius;
         } friendlyHealthPct;
+
+        struct
+        {
+            uint32 missingHealth;
+            uint32 radius;
+            uint32 repeatMin;
+            uint32 repeatMax;
+        } friendlyHealthMissing;
 
         struct
         {
@@ -1645,6 +1654,7 @@ const uint32 SmartAIEventMask[SMART_EVENT_END][2] =
     {SMART_EVENT_ON_AURA_APPLIED,           SMART_SCRIPT_TYPE_MASK_CREATURE },
     {SMART_EVENT_ON_AURA_REMOVED,           SMART_SCRIPT_TYPE_MASK_CREATURE },
     {SMART_EVENT_VICTIM_ROOTED,             SMART_SCRIPT_TYPE_MASK_CREATURE },
+    {SMART_EVENT_FRIENDLY_HEALTH_MISSING,   SMART_SCRIPT_TYPE_MASK_CREATURE },
 };
 
 enum SmartEventFlags

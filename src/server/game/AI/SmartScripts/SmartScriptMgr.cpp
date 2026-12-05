@@ -333,6 +333,7 @@ void SmartAIMgr::LoadSmartAIFromDB()
         case SMART_EVENT_MANA_PCT:
         case SMART_EVENT_RANGE:
         case SMART_EVENT_FRIENDLY_HEALTH_PCT:
+        case SMART_EVENT_FRIENDLY_HEALTH_MISSING:
         case SMART_EVENT_FRIENDLY_MISSING_BUFF:
         case SMART_EVENT_HAS_AURA:
         case SMART_EVENT_TARGET_BUFFED:
@@ -484,6 +485,7 @@ SmartScriptHolder& SmartAIMgr::FindLinkedEvent(SmartAIEventList& list, uint32 li
         case SMART_EVENT_OOC_LOS:
         case SMART_EVENT_DISTANCE_CREATURE:
         case SMART_EVENT_FRIENDLY_HEALTH_PCT:
+        case SMART_EVENT_FRIENDLY_HEALTH_MISSING:
         case SMART_EVENT_FRIENDLY_IS_CC:
         case SMART_EVENT_FRIENDLY_MISSING_BUFF:
         case SMART_EVENT_ACTION_DONE:
@@ -841,6 +843,7 @@ bool SmartAIMgr::CheckUnusedEventParams(SmartScriptHolder const& e)
             case SMART_EVENT_ACTION_DONE: return sizeof(SmartEvent::doAction);
             case SMART_EVENT_ON_SPELLCLICK: return NO_PARAMS;
             case SMART_EVENT_FRIENDLY_HEALTH_PCT: return sizeof(SmartEvent::friendlyHealthPct);
+            case SMART_EVENT_FRIENDLY_HEALTH_MISSING: return sizeof(SmartEvent::friendlyHealthMissing);
             case SMART_EVENT_DISTANCE_CREATURE: return sizeof(SmartEvent::distance);
             case SMART_EVENT_DISTANCE_GAMEOBJECT: return sizeof(SmartEvent::distance);
             case SMART_EVENT_COUNTER_SET: return sizeof(SmartEvent::counter);
@@ -1417,6 +1420,17 @@ bool SmartAIMgr::IsEventValid(SmartScriptHolder& e)
                     return false;
                 break;
             }
+            case SMART_EVENT_FRIENDLY_HEALTH_MISSING:
+                if (!IsMinMaxValid(e, e.event.friendlyHealthMissing.repeatMin, e.event.friendlyHealthMissing.repeatMax)
+                    || !NotNULL(e, e.event.friendlyHealthMissing.radius))
+                    return false;
+                if (e.GetTargetType() != SMART_TARGET_ACTION_INVOKER)
+                {
+                    TC_LOG_ERROR("sql.sql", "SmartAIMgr: Entry {} SourceType {} Event {} Action {} uses invalid target_type {}, skipped.",
+                        e.entryOrGuid, e.GetScriptType(), e.event_id, e.GetActionType(), e.GetTargetType());
+                    return false;
+                }
+                break;
             case SMART_EVENT_FRIENDLY_HEALTH_PCT:
                 if (!IsMinMaxValid(e, e.event.friendlyHealthPct.repeatMin, e.event.friendlyHealthPct.repeatMax))
                     return false;
