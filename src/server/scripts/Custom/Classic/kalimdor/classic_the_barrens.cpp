@@ -154,6 +154,8 @@ enum TwiggyFlathead
     NPC_AFFRAY_CHALLENGER       = 6240,
     NPC_AFFRAY_SPECTATOR        = 6249,
 
+    QUEST_THE_AFFRAY            = 1719,
+
     FACTION_TWIGGY_FRIENDLY     = 35,
     FACTION_TWIGGY_MONSTER      = 16,
     FACTION_TWIGGY_CREATURE     = 7,
@@ -229,6 +231,22 @@ struct classic_npc_twiggy_flathead : public ScriptedAI
         Initialize();
     }
 
+    void MoveInLineOfSight(Unit* who) override
+    {
+        ScriptedAI::MoveInLineOfSight(who);
+
+        if (_eventInProgress || !who || !who->IsAlive() || !who->IsPlayer())
+            return;
+
+        Player* player = who->ToPlayer();
+        float const x = player->GetPositionX();
+        float const y = player->GetPositionY();
+
+        if (x >= -1684.0f && x <= -1674.0f && y >= -4334.0f && y <= -4324.0f &&
+            player->GetQuestStatus(QUEST_THE_AFFRAY) == QUEST_STATUS_INCOMPLETE)
+            CanStartEvent(player);
+    }
+
     // started by classic_at_twiggy_flathead (areatrigger 522, below)
     void SetGUID(ObjectGuid const& guid, int32 id) override
     {
@@ -241,11 +259,14 @@ struct classic_npc_twiggy_flathead : public ScriptedAI
 
     bool CanStartEvent(Player* player)
     {
+        if (!player->IsAlive() || player->GetQuestStatus(QUEST_THE_AFFRAY) != QUEST_STATUS_INCOMPLETE)
+            return false;
+
         if (!_eventInProgress)
         {
             _eventInProgress = true;
             _playerGUID = player->GetGUID();
-            player->AreaExploredOrEventHappens(1719);
+            player->AreaExploredOrEventHappens(QUEST_THE_AFFRAY);
             ClassicScriptText(SAY_TWIGGY_BEGIN, me, player);
             return true;
         }
@@ -454,7 +475,6 @@ public:
 
     bool OnTrigger(Player* player, AreaTriggerEntry const* /*trigger*/) override
     {
-        static constexpr uint32 QUEST_THE_AFFRAY = 1719;
         static constexpr uint32 NPC_TWIGGY_FLATHEAD = 6248;
 
         if (!player->IsAlive() || player->GetQuestStatus(QUEST_THE_AFFRAY) != QUEST_STATUS_INCOMPLETE)
