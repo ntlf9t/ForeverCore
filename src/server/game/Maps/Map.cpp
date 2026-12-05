@@ -556,6 +556,12 @@ bool Map::AddToMap(T* obj)
         EnsureGridLoadedForActiveObject(GridCoord(cell.GridX(), cell.GridY()), obj);
     else
         EnsureGridCreated(GridCoord(cell.GridX(), cell.GridY()));
+    // object may still be linked to a grid while not in world (e.g. respawn/refresh); unlink to avoid double linking
+    if (obj->IsInGrid())
+    {
+        TC_LOG_ERROR("maps", "Map::AddToMap: Object {} is not in world but still in grid, relinking", obj->GetGUID().ToString());
+        obj->RemoveFromGrid();
+    }
     AddToGrid(obj, cell);
     TC_LOG_DEBUG("maps", "Object {} enters grid[{}, {}]", obj->GetGUID().ToString(), cell.GridX(), cell.GridY());
 
