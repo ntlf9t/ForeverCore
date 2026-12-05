@@ -15,8 +15,8 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Classic 1.60 (Forever): The Hall of Thanes (map 3065), from the official dungeon sniff of 2026-10-12. The bosses run SmartAI, so
-// the boss states come from ClassicDungeonEncounterTracker. Encounter to creature (ENCOUNTER_START / END next to the boss threat and
+// Classic 1.60 (Forever): The Hall of Thanes (map 3065), from the official dungeon sniff of 2026-10-12.
+// Boss states come from ClassicDungeonEncounterTracker. Encounter to creature (ENCOUNTER_START / END next to the boss threat and
 // kill packets): 3493 Faldrim Anvilmar, 3495 "Infurnus" is Magmatus, 3494 Plunder, 3496 Durgen Dirgehammer.
 // Doors as the sniff showed them (GO state updates):
 //   - Faldrim's death opens the Portcullises 642024 and 642025 (out of Anvilmar's Rest)
@@ -34,12 +34,15 @@
 #include "InstanceScript.h"
 #include "Map.h"
 #include "Player.h"
+#include "ScriptedCreature.h"
+#include "UnitAICommon.h"
+#include "WorldSession.h"
 #include "classic_dungeon_encounter_tracker.h"
 
 namespace
 {
 constexpr uint32 CLASSIC_HOT_MAP_ID = 3065;
-constexpr char const* CLASSIC_HOT_SWITCH_TEXT = "The sound of heavy metal grinding upon stone echoes in the distance.";
+constexpr uint32 CLASSIC_HOT_SWITCH_TEXT = 20078; // trinity_string
 
 enum ClassicHallOfThanesBosses : uint32
 {
@@ -88,6 +91,7 @@ public:
         classic_instance_hall_of_thanes_InstanceScript(InstanceMap* map) : InstanceScript(map)
         {
             SetHeaders("CHOT");
+            SetEntranceLocation(1104102);
             SetBossNumber(CHOT_MAX);
             static constexpr DungeonEncounterData encounters[] =
             {
@@ -133,9 +137,13 @@ public:
                 SetBossState(CHOT_ANCIENT_SWITCH, NOT_STARTED);
             SetBossState(CHOT_ANCIENT_SWITCH, DONE);
 
-            WorldPackets::Chat::Chat packet;
-            packet.Initialize(CHAT_MSG_BG_SYSTEM_NEUTRAL, LANG_UNIVERSAL, nullptr, nullptr, CLASSIC_HOT_SWITCH_TEXT);
-            instance->SendToPlayers(packet.Write());
+            instance->DoOnPlayers([](Player* player)
+            {
+                WorldPackets::Chat::Chat packet;
+                packet.Initialize(CHAT_MSG_BG_SYSTEM_NEUTRAL, LANG_UNIVERSAL, nullptr, nullptr,
+                    player->GetSession()->GetTrinityString(CLASSIC_HOT_SWITCH_TEXT));
+                player->SendDirectMessage(packet.Write());
+            });
         }
     };
 
@@ -143,6 +151,67 @@ public:
     {
         return new classic_instance_hall_of_thanes_InstanceScript(map);
     }
+};
+
+struct classic_boss_hot_plunder : public ScriptedAI
+{
+    explicit classic_boss_hot_plunder(Creature* creature) : ScriptedAI(creature) { }
+
+    enum : uint32 { CrushArmor = 21055, KnockAway = 11130, Charge = 22911 };
+
+    void Reset() override { _events.Reset(); }
+
+    void JustEngagedWith(Unit* /*who*/) override
+    {
+        Talk(0);
+        _events.ScheduleEvent(CrushArmor, 7200ms, 12s);
+        _events.ScheduleEvent(KnockAway, 8100ms, 13500ms);
+        _events.ScheduleEvent(Charge, 0ms);
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (!UpdateVictim())
+            return;
+        _events.Update(diff);
+        if (me->HasUnitState(UNIT_STATE_CASTING))
+            return;
+
+        switch (_events.ExecuteEvent())
+        {
+            case CrushArmor:
+                if (DoCastVictim(CrushArmor) == SPELL_CAST_OK)
+                    _events.Repeat(10s, 15s);
+                else
+                    _events.Repeat(500ms);
+                break;
+            case KnockAway:
+                if (DoCastSelf(KnockAway) == SPELL_CAST_OK)
+                    _events.Repeat(10s, 15s);
+                else
+                    _events.Repeat(500ms);
+                break;
+            case Charge:
+            {
+                SpellTargetSelector inSpellRange(me, Charge);
+                auto eligible = [&](Unit const* target)
+                {
+                    return target && target->IsPlayer() && inSpellRange(target) && me->IsWithinLOSInMap(target);
+                };
+                Unit* target = me->GetVictim();
+                if (!eligible(target))
+                    target = SelectTarget(SelectTargetMethod::Random, 0, eligible);
+                if (target && DoCast(target, Charge) == SPELL_CAST_OK)
+                    _events.Repeat(15s, 20s);
+                else
+                    _events.Repeat(500ms);
+                break;
+            }
+        }
+    }
+
+private:
+    EventMap _events;
 };
 
 // Ancient Switch (673473): sniff 2026-10-12, used once after Durgen died; the doors opened in the same second
@@ -174,5 +243,6 @@ public:
 void AddSC_classic_instance_hall_of_thanes()
 {
     new classic_instance_hall_of_thanes();
+    RegisterCreatureAI(classic_boss_hot_plunder);
     new go_hall_of_thanes_ancient_switch();
 }
