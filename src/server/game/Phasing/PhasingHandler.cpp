@@ -554,6 +554,9 @@ void PhasingHandler::SendToPlayer(Player const* player, PhaseShift const& phaseS
     WorldPackets::Misc::PhaseShiftChange phaseShiftChange;
     phaseShiftChange.Client = player->GetGUID();
     phaseShiftChange.Phaseshift.PhaseShiftFlags = phaseShift.Flags.AsUnderlyingType();
+    // Let the client report unphased map triggers without making unphased units visible on the server.
+    if (phaseShift.HasPhase(PlayerMode::LonePhaseId) && player->GetMap() && player->GetMap()->IsWorldMap())
+        phaseShiftChange.Phaseshift.PhaseShiftFlags |= uint32(PhaseShiftFlags::Unphased);
     phaseShiftChange.Phaseshift.PersonalGUID = phaseShift.PersonalGuid;
 
     phaseShiftChange.Phaseshift.Phases.resize(phaseShift.Phases.size());

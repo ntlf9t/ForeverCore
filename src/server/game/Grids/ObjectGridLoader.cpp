@@ -84,7 +84,18 @@ void LoadHelper(GridGuidSet const& guid_set, uint32& count, Map* map, uint32 pha
         if (!phaseOwner && !sharedLone && !map->ShouldBeSpawnedOnGridLoad<T>(guid))
             continue;
 
-        if constexpr (std::is_same_v<T, Creature> || std::is_same_v<T, GameObject>)
+        if constexpr (std::is_same_v<T, AreaTrigger>)
+        {
+            if (sharedLone)
+            {
+                AreaTriggerSpawn const* spawn = sAreaTriggerDataStore->GetAreaTriggerSpawn(guid);
+                // Explicit phase rules (including always-visible triggers) are handled by the original spawn.
+                if (!spawn || spawn->phaseUseFlags || spawn->phaseId || spawn->phaseGroup)
+                    continue;
+            }
+        }
+
+        if constexpr (std::is_same_v<T, Creature> || std::is_same_v<T, GameObject> || std::is_same_v<T, AreaTrigger>)
         {
             if (sharedLone)
             {
@@ -92,8 +103,10 @@ void LoadHelper(GridGuidSet const& guid_set, uint32& count, Map* map, uint32 pha
                 {
                     if constexpr (std::is_same_v<T, Creature>)
                         return map->GetCreatureBySpawnIdStore();
-                    else
+                    else if constexpr (std::is_same_v<T, GameObject>)
                         return map->GetGameObjectBySpawnIdStore();
+                    else
+                        return map->GetAreaTriggerBySpawnIdStore();
                 }();
                 auto bounds = store.equal_range(guid);
                 if (std::any_of(bounds.first, bounds.second, [](auto const& entry)
@@ -168,6 +181,9 @@ void PersonalPhaseGridLoader::Load(uint32 phaseId)
             LoadHelper<GameObject>(grid_guids->gameobjects, i_gameObjects, i_map, phaseId, phaseOwner, sharedLone);
             LoadHelper<Creature>(grid_guids->creatures, i_creatures, i_map, phaseId, phaseOwner, sharedLone);
         }
+        if (sharedLone)
+            if (GridGuidSet const* areaTriggers = sAreaTriggerDataStore->GetAreaTriggersForMapAndGrid(i_map->GetId(), i_map->GetDifficultyID(), i_grid.GetGridId()))
+                LoadHelper<AreaTrigger>(*areaTriggers, i_areaTriggers, i_map, phaseId, phaseOwner, true);
     }
 }
 
