@@ -333,6 +333,8 @@ public:
         {
             InstanceScript::OnCreatureRemove(creature);
             _encounterTracker.OnCreatureRemove(creature);
+            if (creature->GetEntry() == NPC_BLACKHAND_SUMMONER || creature->GetEntry() == NPC_BLACKHAND_VETERAN)
+                _roomEventMobGUIDs.remove(creature->GetGUID());
         }
 
         void AfterDataLoad() override
@@ -375,6 +377,8 @@ public:
             InstanceScript::OnGameObjectCreate(go);
 
             bool const ubrsDoorDone = GetData(TYPE_EVENT_DOOR_UBRS) == DONE;
+            if (go->GetEntry() >= GO_ROOM_7_RUNE && go->GetEntry() <= GO_ROOM_4_RUNE && GetData(TYPE_ROOM_EVENT) == DONE)
+                go->SetGoState(GO_STATE_READY);
 
             switch (go->GetEntry())
             {
@@ -383,8 +387,8 @@ public:
                     break;
                 case GO_EMBERSEER_IN:
                     _emberseerInDoorGUID = go->GetGUID();
-                    if (GetData(TYPE_ROOM_EVENT) == DONE)
-                        go->SetGoState(GO_STATE_ACTIVE);
+                    go->SetGoState(GetData(TYPE_ROOM_EVENT) == DONE && GetData(TYPE_EMBERSEER) != IN_PROGRESS
+                        ? GO_STATE_ACTIVE : GO_STATE_READY);
                     break;
                 case GO_DOORS:
                     _emberseerCombatDoorGUID = go->GetGUID();
@@ -523,7 +527,7 @@ public:
                     if (data == DONE)
                     {
                         TC_LOG_INFO("scripts.classic", "UBRS room event done: opening Emberseer In ({})", _emberseerInDoorGUID.IsEmpty() ? std::string("door not spawned") : _emberseerInDoorGUID.ToString());
-                        DoUseDoorOrButton(_emberseerInDoorGUID);
+                        HandleGameObject(_emberseerInDoorGUID, GetData(TYPE_EMBERSEER) != IN_PROGRESS);
                     }
                     _encounter[TYPE_ROOM_EVENT] = data;
                     break;
@@ -540,6 +544,7 @@ public:
                     }
                     else if (data == DONE)
                     {
+                        HandleGameObject(_emberseerInDoorGUID, GetData(TYPE_ROOM_EVENT) == DONE);
                         HandleGameObject(_emberseerCombatDoorGUID, true);
                         HandleGameObject(_emberseerOutDoorGUID, true);
                         _emberseerCheckTimer = 0;
@@ -619,7 +624,7 @@ public:
                     _encounter[TYPE_DRAKKISATH] = data;
                     break;
                 case DATA_SORT_ROOM_EVENT_MOBS:
-                    DoSortRoomEventMobs();
+                    UpdateRuneRooms();
                     return;
                 default:
                     break;
@@ -627,32 +632,6 @@ public:
 
             if (data == DONE)
                 SaveEncounterData();
-        }
-
-        // VMaNGOS SetData64(TYPE_ROOM_EVENT, guid): a room event mob died
-        void SetGuidData(uint32 type, ObjectGuid data) override
-        {
-            if (type == TYPE_ROOM_EVENT && GetData(TYPE_ROOM_EVENT) == IN_PROGRESS)
-            {
-                uint8 notEmptyRoomsCount = 0;
-                for (uint8 i = 0; i < MAX_ROOMS; ++i)
-                {
-                    if (!_roomRuneGUID[i].IsEmpty())        // This check is used, to ensure which runes still need processing
-                    {
-                        _roomEventMobGUIDSorted[i].remove(data);
-                        TC_LOG_INFO("scripts.classic", "UBRS room event: room {} has {} mobs left after {} died", i + 1, _roomEventMobGUIDSorted[i].size(), data.ToString());
-                        if (_roomEventMobGUIDSorted[i].empty())
-                        {
-                            DoUseDoorOrButton(_roomRuneGUID[i]);
-                            _roomRuneGUID[i].Clear();
-                        }
-                        else
-                            ++notEmptyRoomsCount;           // found a not empty room
-                    }
-                }
-                if (!notEmptyRoomsCount)
-                    SetData(TYPE_ROOM_EVENT, DONE);
-            }
         }
 
         uint32 GetData(uint32 type) const override
@@ -754,14 +733,6 @@ public:
                     --_stadiumMobsAlive;
                     if (_stadiumMobsAlive == 0)
                         StartNextDialogueText(SAY_NEFARIUS_VICTORY);
-                    break;
-                case NPC_BLACKHAND_SUMMONER:
-                case NPC_BLACKHAND_VETERAN:
-                    // Dragonspire Hall room event: every mob of a room must die before its rune lights and, once all
-                    // seven rooms are empty, Emberseer In opens. The Veteran script reports its own death as well
-                    // (classic_ubrs_trash.cpp); the Summoner runs SmartAI and reported nothing, so a room holding one
-                    // never emptied and the door stayed shut.
-                    SetGuidData(TYPE_ROOM_EVENT, creature->GetGUID());
                     break;
                 case NPC_PYROGUARD_EMBERSEER:
                     // A forced despawn also passes through JUST_DIED, so only a death during the event counts.
@@ -931,19 +902,17 @@ public:
 
             // The door also opens by proximity: a player carrying the Seal of Ascension within 12 yards of it. The area trigger
             // (2046) stays as it was, but it fires only when the client reports the trigger volume, and it skipped GM players.
-            if (GetData(TYPE_EVENT_DOOR_UBRS) != DONE || GetData(TYPE_ROOM_EVENT) == NOT_STARTED)
+            if (GetData(TYPE_EVENT_DOOR_UBRS) != DONE || GetData(TYPE_ROOM_EVENT) != DONE)
             {
                 if (_ubrsDoorCheckTimer <= diff)
                 {
                     _ubrsDoorCheckTimer = 1000;
-                    // The rune-room event starts with the same area trigger (2046 sorts the room mobs): start it as soon as a
-                    // player is alive in the instance, otherwise the rooms never count and the door behind them stays shut.
-                    if (GetData(TYPE_ROOM_EVENT) == NOT_STARTED)
+                    if (GetData(TYPE_ROOM_EVENT) != DONE)
                         for (MapReference const& ref : instance->GetPlayers())
                             if (Player* player = ref.GetSource())
                                 if (player->IsAlive())
                                 {
-                                    DoSortRoomEventMobs();
+                                    UpdateRuneRooms();
                                     break;
                                 }
                     if (GetData(TYPE_EVENT_DOOR_UBRS) != DONE)
@@ -1067,33 +1036,38 @@ public:
             return summon;
         }
 
-        void DoSortRoomEventMobs()
+        void UpdateRuneRooms()
         {
-            if (GetData(TYPE_ROOM_EVENT) != NOT_STARTED)
+            if (GetData(TYPE_ROOM_EVENT) == DONE)
                 return;
+
+            // The seven runes and their guards share a grid. An unloaded room is not an empty one.
+            std::array<GameObject*, MAX_ROOMS> runes;
+            for (uint8 i = 0; i < MAX_ROOMS; ++i)
+            {
+                runes[i] = instance->GetGameObject(_roomRuneGUID[i]);
+                if (!runes[i])
+                    return;
+            }
+
+            if (GetData(TYPE_ROOM_EVENT) == NOT_STARTED)
+                SetData(TYPE_ROOM_EVENT, IN_PROGRESS);
 
             for (uint8 i = 0; i < MAX_ROOMS; ++i)
             {
-                GameObject* rune = instance->GetGameObject(_roomRuneGUID[i]);
-                if (!rune)
-                    TC_LOG_ERROR("scripts.classic", "UBRS room event: rune {} (room {}) is not spawned in this instance", i + 1, i + 1);
-                if (rune)
-                {
-                    for (ObjectGuid const& guid : _roomEventMobGUIDs)
+                if (!_roomCleared[i])
+                    _roomCleared[i] = std::ranges::none_of(_roomEventMobGUIDs, [&](ObjectGuid guid)
                     {
-                        if (Creature* creature = instance->GetCreature(guid))
-                        {
-                            if (creature->IsAlive() && creature->GetDistance(rune) < 10.0f)
-                                _roomEventMobGUIDSorted[i].push_back(guid);
-                        }
-                    }
-                }
+                        Creature* guard = instance->GetCreature(guid);
+                        return guard && guard->IsAlive() && guard->GetCreatureData()
+                            && runes[i]->GetDistance(guard->GetCreatureData()->spawnPoint) < 10.0f + guard->GetCombatReach();
+                    });
+                if (_roomCleared[i] && runes[i]->GetGoState() != GO_STATE_READY)
+                    runes[i]->SetGoState(GO_STATE_READY);
             }
 
-            TC_LOG_INFO("scripts.classic", "UBRS room event started: {} room mobs registered, rooms hold {} {} {} {} {} {} {}", _roomEventMobGUIDs.size(),
-                _roomEventMobGUIDSorted[0].size(), _roomEventMobGUIDSorted[1].size(), _roomEventMobGUIDSorted[2].size(), _roomEventMobGUIDSorted[3].size(),
-                _roomEventMobGUIDSorted[4].size(), _roomEventMobGUIDSorted[5].size(), _roomEventMobGUIDSorted[6].size());
-            SetData(TYPE_ROOM_EVENT, IN_PROGRESS);
+            if (std::ranges::all_of(_roomCleared, [](bool cleared) { return cleared; }))
+                SetData(TYPE_ROOM_EVENT, DONE);
         }
 
         // ---- VMaNGOS DialogueHelper replacement ----
@@ -1404,7 +1378,7 @@ public:
         uint32 _stadiumCheckTimer;
 
         std::array<ObjectGuid, MAX_ROOMS> _roomRuneGUID;
-        std::array<std::list<ObjectGuid>, MAX_ROOMS> _roomEventMobGUIDSorted;
+        std::array<bool, MAX_ROOMS> _roomCleared{};
         std::list<ObjectGuid> _roomEventMobGUIDs;
         std::list<ObjectGuid> _incanceratorGUIDs;   // VMaNGOS GetIncanceratorGUIDList() - used by scripts outside this folder
         std::list<ObjectGuid> _rookeryEggGUIDs;     // VMaNGOS GetRookeryEggGUIDList() - used by scripts outside this folder

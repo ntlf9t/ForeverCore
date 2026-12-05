@@ -47,7 +47,6 @@ namespace ClassicBlackrockSpire
 
         // TC port only: SetData(DATA_SORT_ROOM_EVENT_MOBS, 0) replaces VMaNGOS instance_blackrock_spire::DoSortRoomEventMobs()
         DATA_SORT_ROOM_EVENT_MOBS   = 100
-        // VMaNGOS SetData64(TYPE_ROOM_EVENT, guid) -> SetGuidData(TYPE_ROOM_EVENT, guid)
         // VMaNGOS GetData64(<npc/go entry>) -> GetGuidData(<npc/go entry>)
     };
 

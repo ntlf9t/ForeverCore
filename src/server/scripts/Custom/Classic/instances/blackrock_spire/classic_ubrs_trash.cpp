@@ -22,11 +22,7 @@
 
 #include "ScriptMgr.h"
 #include "Creature.h"
-#include "InstanceScript.h"
 #include "ScriptedCreature.h"
-#include "classic_blackrock_spire.h"
-
-using namespace ClassicBlackrockSpire;
 
 namespace
 {
@@ -40,7 +36,7 @@ namespace
 
 struct classic_npc_blackhand_veteran : public ScriptedAI
 {
-    classic_npc_blackhand_veteran(Creature* creature) : ScriptedAI(creature), _instance(creature->GetInstanceScript())
+    classic_npc_blackhand_veteran(Creature* creature) : ScriptedAI(creature)
     {
         Initialize();
     }
@@ -65,12 +61,6 @@ struct classic_npc_blackhand_veteran : public ScriptedAI
 
         timer -= diff;
         return false;
-    }
-
-    void JustDied(Unit* /*killer*/) override
-    {
-        if (_instance)
-            _instance->SetGuidData(TYPE_ROOM_EVENT, me->GetGUID());
     }
 
     void UpdateAI(uint32 diff) override
@@ -119,7 +109,6 @@ struct classic_npc_blackhand_veteran : public ScriptedAI
     }
 
 private:
-    InstanceScript* _instance;
     uint32 _chargeBouclierTimer;
     uint32 _coupBouclierTimer;
     uint32 _frappeTimer;
