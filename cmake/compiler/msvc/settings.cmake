@@ -45,11 +45,12 @@ if(PLATFORM EQUAL 32)
 endif()
 
 if("${CMAKE_MAKE_PROGRAM}" MATCHES "MSBuild")
-  # multithreaded compiling on VS
+  # Keep per-project compilation bounded; outer MSBuild parallelism combined with
+  # an unbounded /MP can exhaust memory while compiling multiple large PCHs.
   # Forces writes to the PDB file to be serialized through mspdbsrv.exe (/FS), avoids C1041 with /MP
   target_compile_options(trinity-compile-option-interface
     INTERFACE
-      /MP
+      /MP2
       /FS)
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
   # Forces writes to the PDB file to be serialized through mspdbsrv.exe (/FS)
