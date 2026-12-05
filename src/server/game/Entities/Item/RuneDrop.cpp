@@ -57,7 +57,7 @@ void RuneDrop::OnCreatureKilled(Creature* creature, Player* looter)
         chance *= 3;
 
     uint32 const roll = urand(1, 100);
-    TC_LOG_INFO("server.loading", ">> RUNE DROP check creature={} level={} chance={} roll={}", creature->GetEntry(), creature->GetLevel(), chance, roll);
+    TC_LOG_DEBUG("server.loading", ">> RUNE DROP check creature={} level={} chance={} roll={}", creature->GetEntry(), creature->GetLevel(), chance, roll);
 
     if (roll > chance)
         return;

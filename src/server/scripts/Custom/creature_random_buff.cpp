@@ -286,7 +286,7 @@ public:
         if (prefix != "CB")
             return;
 
-        TC_LOG_INFO("server.loading", ">> CB addon msg from={} text={}", player ? player->GetName() : "?", text);
+        TC_LOG_DEBUG("server.loading", ">> CB addon msg from={} text={}", player ? player->GetName() : "?", text);
         if (text == "q" && player)
             SendTargetBuffData(player);
     }
@@ -318,7 +318,7 @@ public:
         if (!CreatureRandomBuff::GetInfo(killed->GetGUID(), info) || !info.count)
             return;
 
-        TC_LOG_INFO("server.loading",
+        TC_LOG_DEBUG("server.loading",
             ">> CRB kill entry={} name={} buffs=[{}] by={} count={} percent={} mult={:.2f} treasure={}",
             killed->GetEntry(), killed->GetName(), info.buffs, killer->GetName(), uint32(info.count),
             info.percentSum, info.lootMultiplier, info.treasure ? 1 : 0);

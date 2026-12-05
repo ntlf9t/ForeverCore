@@ -307,7 +307,7 @@ bool HandcraftedRoadGraph::ComputeRoute(Map* map, PhaseShift const& phase, Posit
     // Periodic aggregate so the logs show real road-route USAGE (used vs fell
     // back) over time, self-throttled by request volume (no timer needed).
     if ((reqN % 500) == 0)
-        TC_LOG_INFO("server.loading",
+        TC_LOG_DEBUG("server.loading",
             "HandcraftedRoadGraph usage: requested={} used={} ({}% used) | fallbacks: "
             "short={} noGraph={} notNearRoad={} rejected={}",
             reqN, _stats.routesUsed.load(std::memory_order_relaxed),
