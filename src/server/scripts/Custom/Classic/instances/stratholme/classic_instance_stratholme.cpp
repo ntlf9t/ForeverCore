@@ -204,17 +204,18 @@ public:
             InstanceScript::OnCreatureRemove(creature);
             _encounterTracker.OnCreatureRemove(creature);
 
-            // A killed abomination leaves the map when its corpse decays (VMaNGOS kept dead creatures on the map until respawn).
-            // TYPE_RAMSTEIN counts every guid it cannot find as still alive, so a slow clear of the Slaughter Square never
-            // summoned Ramstein: forget the abominations that leave the map dead. One that leaves alive (grid unload) still counts.
             switch (creature->GetEntry())
             {
                 case NPC_ABOM_BILE:
                 case NPC_ABOM_VENOM:
-                    if (!creature->IsAlive())
+                    slaugtherAboGUID.remove(creature->GetGUID());
+                    break;
+                case NPC_RAMSTEIN:
+                    if (creature->GetGUID() == m_uiRamsteinGUID)
                     {
-                        abomnationGUID.erase(creature->GetGUID());
-                        slaugtherAboGUID.remove(creature->GetGUID());
+                        m_uiRamsteinGUID.Clear();
+                        if (creature->IsAlive() && GetData(TYPE_RAMSTEIN) != DONE)
+                            _summonRamsteinAfterLoad = true;
                     }
                     break;
                 default:
@@ -253,7 +254,7 @@ public:
         ObjectGuid m_uiRamsteinGUID;
         ObjectGuid m_uiDathrohanGUID;
         std::set<ObjectGuid> crystalsGUID;
-        std::set<ObjectGuid> abomnationGUID;
+        std::set<ObjectGuid::LowType> _livingAbominationSpawns;
         std::list<ObjectGuid> slaugtherAboGUID;
         std::set<ObjectGuid> slaughterEventGUID;
         bool m_summoningRammstein;
@@ -284,7 +285,7 @@ public:
             m_uiSlaugtherAboMob_Timer = 0;
 
             crystalsGUID.clear();
-            abomnationGUID.clear();
+            _livingAbominationSpawns.clear();
             slaugtherAboGUID.clear();
             slaughterEventGUID.clear();
 
@@ -386,8 +387,11 @@ public:
                     break;
                 case NPC_ABOM_BILE:
                 case NPC_ABOM_VENOM:
-                    abomnationGUID.insert(pCreature->GetGUID());
-                    slaugtherAboGUID.push_back(pCreature->GetGUID());
+                    if (pCreature->GetSpawnId() && pCreature->IsAlive())
+                    {
+                        _livingAbominationSpawns.insert(pCreature->GetSpawnId());
+                        slaugtherAboGUID.push_back(pCreature->GetGUID());
+                    }
                     break;
                 case NPC_RAMSTEIN:
                     m_uiRamsteinGUID = pCreature->GetGUID();
@@ -492,6 +496,14 @@ public:
 
             switch (who->GetEntry())
             {
+                case NPC_ABOM_BILE:
+                case NPC_ABOM_VENOM:
+                    // A grid reload assigns a new runtime GUID to the same living spawn.
+                    if (_livingAbominationSpawns.erase(who->ToCreature()->GetSpawnId()) && _livingAbominationSpawns.empty()
+                        && GetData(TYPE_RAMSTEIN_EVENT) != DONE && GetData(TYPE_RAMSTEIN) != DONE)
+                        SetData(TYPE_RAMSTEIN, IN_PROGRESS);
+                    slaugtherAboGUID.remove(who->GetGUID());
+                    break;
                 case NPC_BLACK_GUARD:
                     if (m_uiBlackguardCount)
                         --m_uiBlackguardCount;
@@ -600,6 +612,8 @@ public:
                 }
                 case TYPE_RAMSTEIN:
                 {
+                    if (GetData(TYPE_RAMSTEIN) == DONE)
+                        return;
                     if (uiData == SPECIAL) // on mob Aggro OK
                     {
                         if (GameObject* pGob = instance->GetGameObject(m_uiPortGauntletGUID))
@@ -622,17 +636,7 @@ public:
                             break;
                         }
 
-                        uint32 uiCount = uint32(abomnationGUID.size());
-                        for (ObjectGuid const& guid : abomnationGUID)
-                        {
-                            if (Creature* pAbom = instance->GetCreature(guid))
-                            {
-                                if (!pAbom->IsAlive())
-                                    --uiCount;
-                            }
-                        }
-
-                        if (!uiCount)
+                        if (_livingAbominationSpawns.empty() && GetData(TYPE_RAMSTEIN_EVENT) != DONE)
                         {
                             if (Creature* pBaron = instance->GetCreature(m_uiBaronGUID))
                                 ClassicScriptText(RIVENDARE_YELL_RAMMSTEIN, pBaron);
@@ -640,8 +644,6 @@ public:
                             m_uiSlaugtherSquare_Timer = 5000;
                             SummonRamstein();
                         }
-                        else
-                            TC_LOG_INFO("scripts", "Instance Stratholme {}: {} abominations left to kill before Ramstein.", instance->GetInstanceId(), uiCount);
                         m_summoningRammstein = false;
                     }
                     if (uiData == DONE) // on ramstein death OK
