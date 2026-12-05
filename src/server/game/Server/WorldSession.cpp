@@ -1025,9 +1025,19 @@ void WorldSession::SetAccountData(AccountDataType type, time_t time, std::string
 
 void WorldSession::SendAccountDataTimes(ObjectGuid playerGuid, uint32 mask)
 {
+    SystemTimePoint const now = GameTime::GetSystemTime();
     WorldPackets::ClientConfig::AccountDataTimes accountDataTimes;
     accountDataTimes.PlayerGuid = playerGuid;
-    accountDataTimes.ServerTime = GameTime::GetSystemTime();
+    accountDataTimes.ServerTime = now;
+
+    if (GetClientBuild() == 71139 && playerGuid.IsPlayer() && (mask & (1 << PER_CHARACTER_BINDINGS_CACHE)))
+    {
+        AccountData& bindings = _accountData[PER_CHARACTER_BINDINGS_CACHE];
+        // Build 71139 reapplies its movement preset after accepting a matching local cache.
+        if (!bindings.Data.empty())
+            bindings.Time = std::max(bindings.Time, SystemTimePoint::clock::to_time_t(now));
+    }
+
     for (uint32 i = 0; i < NUM_ACCOUNT_DATA_TYPES; ++i)
         if (mask & (1 << i))
             accountDataTimes.AccountTimes[i] = GetAccountData(AccountDataType(i))->Time;
