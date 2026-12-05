@@ -951,7 +951,11 @@ enum SkyborneRacials
 {
     SPELL_INNERVATE                 = 29166,
     SPELL_INNERVATE_2               = 456195,
-    SPELL_ENERGIZED_READ_LEY_LINE   = 1270842
+    SPELL_ENERGIZED_READ_LEY_LINE   = 1270842,
+    SPELL_ELEMENTAL_CONVERGENCE     = 1271953,
+    QUEST_THE_GIFT_OF_SKYSIGHT      = 92598,
+    GO_ELEMENTAL_CONVERGENCE        = 616992,
+    SPAWN_THENDAL_GROVE_CONVERGENCE = 21100716
 };
 
 class classic_spell_skyborne_racial_focus : public SpellScript
@@ -987,8 +991,24 @@ private:
 
     void HandleCast()
     {
-        if (_convergenceSpell && GetCaster()->IsPlayer() && IsNearFocus())
-            GetCaster()->CastSpell(GetCaster(), _convergenceSpell, CastSpellExtraArgs(TRIGGERED_FULL_MASK).SetTriggeringSpell(GetSpell()));
+        Player* player = GetCaster()->ToPlayer();
+        if (!player)
+            return;
+
+        if (_convergenceSpell == SPELL_ELEMENTAL_CONVERGENCE)
+        {
+            // Credit the cast immediately at the quest focus, without waiting for the linked trap's next pulse.
+            if (player->GetQuestStatus(QUEST_THE_GIFT_OF_SKYSIGHT) != QUEST_STATUS_INCOMPLETE)
+                return;
+
+            GameObject* focus = player->FindNearestGameObject(GO_ELEMENTAL_CONVERGENCE, 50.0f);
+            if (!focus || focus->GetSpawnId() != SPAWN_THENDAL_GROVE_CONVERGENCE || player->GetExactDistSq(focus) > 50.0f * 50.0f)
+                return;
+        }
+        else if (!IsNearFocus())
+            return;
+
+        player->CastSpell(player, _convergenceSpell, CastSpellExtraArgs(TRIGGERED_FULL_MASK).SetTriggeringSpell(GetSpell()));
     }
 
     void HandleTrigger(SpellEffIndex effIndex)
@@ -3679,7 +3699,7 @@ void AddSC_classic_spell_scripts()
     RegisterSpellScript(classic_spell_profession_certification);
     RegisterSpellScript(classic_spell_executors_motivator);
     RegisterSpellScriptWithArgs(classic_spell_skyborne_racial_focus, "classic_spell_skyborne_read_ley_line", 2246, 1259691, 1271952, 100, true);
-    RegisterSpellScriptWithArgs(classic_spell_skyborne_racial_focus, "classic_spell_skyborne_skysight", 2271, 1270893, 0, 30, false);
+    RegisterSpellScriptWithArgs(classic_spell_skyborne_racial_focus, "classic_spell_skyborne_skysight", 2271, 1270893, SPELL_ELEMENTAL_CONVERGENCE, 30, false);
     RegisterSpellScript(classic_spell_innervate_replaces_energized);
     RegisterSpellScript(classic_spell_warl_immolate);
     RegisterSpellScript(classic_spell_hun_taming_rod);
