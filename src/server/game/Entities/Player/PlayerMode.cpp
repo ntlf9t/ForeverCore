@@ -122,6 +122,14 @@ namespace
         if (!player->GetMap() || !player->GetMap()->IsWorldMap())
             return false;
 
+        // Both Wizard's Sanctum doorways are client area triggers, not portal gameobjects.
+        if (player->GetMapId() == 0)
+            for (uint32 id : { 702u, 704u })
+                if (AreaTriggerEntry const* door = sAreaTriggerStore.LookupEntry(id))
+                    if (door->ContinentID == player->GetMapId()
+                        && player->GetExactDistSq(door->Pos.X, door->Pos.Y, door->Pos.Z) <= range * range)
+                        return true;
+
         NearbyPortalVisitor visitor{ player, range };
         Cell::VisitAllObjects(player, visitor, range);
         return visitor.found;
