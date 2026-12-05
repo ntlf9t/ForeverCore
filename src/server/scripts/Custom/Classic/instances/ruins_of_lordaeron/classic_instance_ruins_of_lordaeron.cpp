@@ -19,7 +19,7 @@
 // ClassicDungeonEncounterTracker. Encounter to creature from the official dungeon sniff (ENCOUNTER_START / END next to the
 // boss threat and kill packets): The Butcher encounter (3355) is The Baron. Viktor the Vile (3411) is from EG Link's
 // encounter data (boss 256035 on map 2999); he comes when the Warm Kindling fire is lit (SmartGameObjectAI, world SQL).
-// Lordaeron Captain (3408) is not seen yet and has no boss id here.
+// Lordaeron Captain (3408) is the rare western patrol, not Captain Truman.
 
 #include "ScriptMgr.h"
 #include "Creature.h"
@@ -39,6 +39,7 @@ enum ClassicRuinsOfLordaeronEncounterBosses : uint32
     CROL_ENC_THE_ABANDONED = 3,
     CROL_ENC_BJORK = 4,
     CROL_ENC_VIKTOR = 5,
+    CROL_ENC_CAPTAIN = 6, // append: existing lockouts and the two summon events use indices 0-5
     CROL_ENC_MAX
 };
 
@@ -49,7 +50,8 @@ constexpr ClassicDungeonBossEntry ClassicRuinsOfLordaeronEncounterBossEntries[] 
     { CROL_ENC_THE_BUTCHER, 250660 },   // The Baron
     { CROL_ENC_THE_ABANDONED, 250631 }, // The Abandoned (comes out of the statue)
     { CROL_ENC_BJORK, 256097 },         // Bjork
-    { CROL_ENC_VIKTOR, 256035 }         // Viktor the Vile (summoned by the Warm Kindling fire)
+    { CROL_ENC_VIKTOR, 256035 },        // Viktor the Vile (summoned by the Warm Kindling fire)
+    { CROL_ENC_CAPTAIN, 255699 }        // Lordaeron Captain
 };
 }
 
@@ -63,6 +65,7 @@ public:
         classic_instance_ruins_of_lordaeron_InstanceScript(InstanceMap* map) : InstanceScript(map)
         {
             SetHeaders("CROL");
+            SetEntranceLocation(1104100);
             SetBossNumber(CROL_ENC_MAX);
             static constexpr DungeonEncounterData encounters[] =
             {
@@ -71,7 +74,8 @@ public:
                 { CROL_ENC_THE_BUTCHER, {{ 3355 }} },
                 { CROL_ENC_THE_ABANDONED, {{ 3357 }} },
                 { CROL_ENC_BJORK, {{ 3412 }} },
-                { CROL_ENC_VIKTOR, {{ 3411 }} }
+                { CROL_ENC_VIKTOR, {{ 3411 }} },
+                { CROL_ENC_CAPTAIN, {{ 3408 }} }
             };
             LoadDungeonEncounterData(encounters);
         }
