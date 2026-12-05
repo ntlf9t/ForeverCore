@@ -19,8 +19,20 @@
 #include "Common.h"
 #include "DatabaseEnv.h"
 #include "GameTime.h"
+#include "Log.h"
 #include "SupportMgr.h"
 #include "TicketPackets.h"
+
+void WorldSession::HandleRequestSurvey(WorldPackets::Ticket::RequestSurvey& packet)
+{
+    // No active in-game survey campaign; do not send a SURVEY_DELIVERED packet.
+    TC_LOG_DEBUG("network.opcode", "No survey available for selector {}", packet.Selector);
+}
+
+void WorldSession::HandleGetAccountNotifications(WorldPackets::Ticket::GetAccountNotifications& /*packet*/)
+{
+    SendPacket(WorldPackets::Ticket::AccountNotificationsResponse().Write());
+}
 
 void WorldSession::HandleGMTicketGetCaseStatusOpcode(WorldPackets::Ticket::GMTicketGetCaseStatus& /*packet*/)
 {

@@ -22,6 +22,7 @@
 #include "ClientConfigPackets.h"
 #include "DisableMgr.h"
 #include "GameTime.h"
+#include "Log.h"
 #include "ObjectMgr.h"
 #include "RBAC.h"
 #include "RealmList.h"
@@ -29,6 +30,12 @@
 #include "Timezone.h"
 #include "Util.h"
 #include "World.h"
+
+void WorldSession::HandleFetchBleepProxies(WorldPackets::Auth::FetchBleepProxies const& /*packet*/)
+{
+    // UseBleep is disabled; 71139 clients continue login without a world proxy response.
+    TC_LOG_DEBUG("network.opcode", "BLEEP proxy discovery requested; no proxies advertised");
+}
 
 void WorldSession::SendAuthResponse(uint32 code, bool queued, uint32 queuePos)
 {

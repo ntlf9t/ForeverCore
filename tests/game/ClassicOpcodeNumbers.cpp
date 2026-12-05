@@ -17,10 +17,33 @@
 
 #include "tc_catch2.h"
 #include "ClassicOpcodes.h"
+#include "AuthenticationPackets.h"
 #include "Opcodes.h"
+#include "TicketPackets.h"
 
 using ClassicOpcodes::TranslateClientOpcodeForBuild;
 using ClassicOpcodes::TranslateServerOpcodeForBuild;
+
+TEST_CASE("71139 BLEEP discovery is an empty request, distinct from token expiration", "[ClassicOpcodes]")
+{
+    CHECK(TranslateClientOpcodeForBuild(0x4401A8, 71139) == uint32(CMSG_FETCH_BLEEP_PROXIES));
+    CHECK(TranslateClientOpcodeForBuild(0x4401AA, 71139) == uint32(CMSG_EXPIRE_BLEEP_TOKENS));
+
+    WorldPacket packet(CMSG_FETCH_BLEEP_PROXIES);
+    packet << uint32(0x4401A8);
+    packet.read<uint32>();
+    SECTION("opcode already consumed by the socket")
+    {
+        WorldPackets::Auth::FetchBleepProxies request(std::move(packet));
+        REQUIRE_NOTHROW(request.Read());
+    }
+    SECTION("unexpected trailing payload")
+    {
+        packet << uint8(1);
+        WorldPackets::Auth::FetchBleepProxies request(std::move(packet));
+        REQUIRE_THROWS_AS(request.Read(), ByteBufferException);
+    }
+}
 
 // Everlake's realms run the WoW Forever client 1.60.1.70862, which keeps the 70790 message numbers. Server messages go
 // out in group 0x47 (retail 0x45, +1 for Classic, +1 from 70291); client messages arrive in the numbering of the table in
@@ -57,4 +80,42 @@ TEST_CASE("70790+ client: the guild window invite is GUILD_INVITE_BY_NAME", "[Cl
     CHECK(TranslateClientOpcodeForBuild(0x440034, 70862) == uint32(CMSG_GUILD_INVITE_BY_NAME));
     // the party invite answer still has the number EmuForever's client map gives it (0x440032, by the group rule)
     CHECK(TranslateClientOpcodeForBuild(0x440032, 70862) == uint32(CMSG_PARTY_INVITE_RESPONSE));
+}
+
+TEST_CASE("71139 client: adventure journal refresh is not a runeforge upgrade", "[ClassicOpcodes]")
+{
+    CHECK(TranslateClientOpcodeForBuild(0x3E0291, 71139) == uint32(CMSG_ADVENTURE_JOURNAL_UPDATE_SUGGESTIONS));
+    CHECK(TranslateServerOpcodeForBuild(SMSG_ADVENTURE_JOURNAL_DATA_RESPONSE, 71139) == 0x47030Du);
+    CHECK(TranslateClientOpcodeForBuild(0x3E0294, 71139) == uint32(CMSG_UPGRADE_RUNEFORGE_LEGENDARY));
+    CHECK(TranslateClientOpcodeForBuild(0x3E0295, 71139) == uint32(CMSG_CLOSE_RUNEFORGE_INTERACTION));
+}
+
+TEST_CASE("71139 account notifications are distinct from Quick Join", "[ClassicOpcodes]")
+{
+    CHECK(TranslateClientOpcodeForBuild(0x440163, 71139) == uint32(CMSG_QUICK_JOIN_REQUEST_INVITE_WITH_CONFIRMATION));
+    CHECK(TranslateClientOpcodeForBuild(0x440165, 71139) == uint32(CMSG_GET_ACCOUNT_NOTIFICATIONS));
+    CHECK(TranslateClientOpcodeForBuild(0x440166, 71139) == uint32(CMSG_ACCOUNT_NOTIFICATION_ACKNOWLEDGED));
+    CHECK(TranslateServerOpcodeForBuild(SMSG_ACCOUNT_NOTIFICATIONS_RESPONSE, 71139) == 0x470314u);
+
+    WorldPackets::Ticket::AccountNotificationsResponse response;
+    WorldPacket const* packet = response.Write();
+    REQUIRE(packet->size() == sizeof(uint32));
+    CHECK(packet->read<uint32>(0) == 0);
+
+    WorldPacket incoming(CMSG_GET_ACCOUNT_NOTIFICATIONS);
+    incoming << uint32(0x440165);
+    incoming.read<uint32>();
+    WorldPackets::Ticket::GetAccountNotifications query(std::move(incoming));
+    REQUIRE_NOTHROW(query.Read());
+}
+
+TEST_CASE("71139 survey requests carry a selector, not a treasure list request", "[ClassicOpcodes]")
+{
+    CHECK(TranslateClientOpcodeForBuild(0x3E0311, 71139) == uint32(CMSG_REQUEST_SURVEY));
+    CHECK(TranslateClientOpcodeForBuild(0x3E0315, 71139) == uint32(CMSG_REQUEST_TREASURE_PUNCH_LIST_ITEMS));
+    WorldPacket incoming(CMSG_REQUEST_SURVEY);
+    incoming << uint32(1);
+    WorldPackets::Ticket::RequestSurvey query(std::move(incoming));
+    query.Read();
+    CHECK(query.Selector == 1);
 }

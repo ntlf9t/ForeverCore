@@ -31,6 +31,18 @@ namespace WorldPackets
 {
     namespace Auth
     {
+        class FetchBleepProxies final : public ClientPacket
+        {
+        public:
+            explicit FetchBleepProxies(WorldPacket&& packet) : ClientPacket(CMSG_FETCH_BLEEP_PROXIES, std::move(packet)) { }
+
+            void Read() override
+            {
+                if (_worldPacket.rpos() != _worldPacket.size())
+                    throw ByteBufferException();
+            }
+        };
+
         template <typename Derived>
         class EarlyProcessClientPacket : public ClientPacket
         {

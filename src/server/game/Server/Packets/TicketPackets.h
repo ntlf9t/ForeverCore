@@ -35,6 +35,29 @@ namespace WorldPackets
             int32 Program = 0;
         };
 
+        class RequestSurvey final : public ClientPacket
+        {
+        public:
+            explicit RequestSurvey(WorldPacket&& packet) : ClientPacket(CMSG_REQUEST_SURVEY, std::move(packet)) { }
+            void Read() override;
+
+            uint32 Selector = 0;
+        };
+
+        class GetAccountNotifications final : public ClientPacket
+        {
+        public:
+            explicit GetAccountNotifications(WorldPacket&& packet) : ClientPacket(CMSG_GET_ACCOUNT_NOTIFICATIONS, std::move(packet)) { }
+            void Read() override;
+        };
+
+        class AccountNotificationsResponse final : public ServerPacket
+        {
+        public:
+            AccountNotificationsResponse() : ServerPacket(SMSG_ACCOUNT_NOTIFICATIONS_RESPONSE, 4) { }
+            WorldPacket const* Write() override;
+        };
+
         class GMTicketGetSystemStatus final : public ClientPacket
         {
         public:

@@ -31,6 +31,26 @@ ByteBuffer& operator>>(ByteBuffer& data, SupportTicketHeader& header)
     return data;
 }
 
+void RequestSurvey::Read()
+{
+    _worldPacket >> Selector;
+    if (_worldPacket.rpos() != _worldPacket.size())
+        throw ByteBufferException();
+}
+
+void GetAccountNotifications::Read()
+{
+    if (_worldPacket.rpos() != _worldPacket.size())
+        throw ByteBufferException();
+}
+
+WorldPacket const* AccountNotificationsResponse::Write()
+{
+    // This realm does not publish account notifications.
+    _worldPacket << uint32(0);
+    return &_worldPacket;
+}
+
 WorldPacket const* GMTicketSystemStatus::Write()
 {
     _worldPacket << int32(Status);

@@ -161,6 +161,7 @@ namespace WorldPackets
     namespace Auth
     {
         enum class ConnectToSerial : uint32;
+        class FetchBleepProxies;
         class QueuedMessagesEnd;
     }
 
@@ -791,6 +792,8 @@ namespace WorldPackets
     namespace Ticket
     {
         class GMTicketGetSystemStatus;
+        class GetAccountNotifications;
+        class RequestSurvey;
         class GMTicketGetCaseStatus;
         class SubmitUserFeedback;
         class SupportTicketSubmitComplaint;
@@ -1426,6 +1429,8 @@ class TC_GAME_API WorldSession
         // GM Ticket opcodes
         void HandleGMTicketGetCaseStatusOpcode(WorldPackets::Ticket::GMTicketGetCaseStatus& packet);
         void HandleGMTicketSystemStatusOpcode(WorldPackets::Ticket::GMTicketGetSystemStatus& packet);
+        void HandleGetAccountNotifications(WorldPackets::Ticket::GetAccountNotifications& packet);
+        void HandleRequestSurvey(WorldPackets::Ticket::RequestSurvey& packet);
         void HandleSubmitUserFeedback(WorldPackets::Ticket::SubmitUserFeedback& userFeedback);
         void HandleSupportTicketSubmitComplaint(WorldPackets::Ticket::SupportTicketSubmitComplaint& packet);
         void HandleBugReportOpcode(WorldPackets::Ticket::BugReport& bugReport);
@@ -1825,6 +1830,7 @@ class TC_GAME_API WorldSession
         void HandleTimeSync(uint32 counter, int64 clientTime, TimePoint responseReceiveTime);
         void HandleTimeSyncResponse(WorldPackets::Misc::TimeSyncResponse const& timeSyncResponse);
         void HandleQueuedMessagesEnd(WorldPackets::Auth::QueuedMessagesEnd const& queuedMessagesEnd);
+        void HandleFetchBleepProxies(WorldPackets::Auth::FetchBleepProxies const& packet);
         void HandleWhoIsOpcode(WorldPackets::Who::WhoIsRequest& packet);
         void HandleResetInstancesOpcode(WorldPackets::Instance::ResetInstances& packet);
         void HandleInstanceLockResponse(WorldPackets::Instance::InstanceLockResponse& packet);
