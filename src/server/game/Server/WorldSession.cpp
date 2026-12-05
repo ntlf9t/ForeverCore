@@ -1030,10 +1030,10 @@ void WorldSession::SendAccountDataTimes(ObjectGuid playerGuid, uint32 mask)
     accountDataTimes.PlayerGuid = playerGuid;
     accountDataTimes.ServerTime = now;
 
-    if (GetClientBuild() == 71139 && playerGuid.IsPlayer() && (mask & (1 << PER_CHARACTER_BINDINGS_CACHE)))
+    if (GetClientBuild() >= 71139 && playerGuid.IsPlayer() && (mask & (1 << PER_CHARACTER_BINDINGS_CACHE)))
     {
         AccountData& bindings = _accountData[PER_CHARACTER_BINDINGS_CACHE];
-        // Build 71139 reapplies its movement preset after accepting a matching local cache.
+        // Forever 71139 and 71309 can reapply the movement preset after accepting a matching local cache.
         if (!bindings.Data.empty())
             bindings.Time = std::max(bindings.Time, SystemTimePoint::clock::to_time_t(now));
     }

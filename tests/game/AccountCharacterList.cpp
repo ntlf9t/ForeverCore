@@ -17,8 +17,13 @@
 
 #include "tc_catch2.h"
 #include "CharacterPackets.h"
+#include "ClientBuildInfo.h"
 #include "ClassicOpcodes.h"
+#include "GameTime.h"
 #include "Opcodes.h"
+#include "SharedDefines.h"
+#include "WorldSession.h"
+#include <array>
 
 // The account's characters, which the client offers in the mail window's To box. The layout is the 12.1.0 one
 // (WowPacketParser V12_0_0_65390 AccountDataHandler): token, count, the characters, and the ConsoleCommand bit last.
@@ -106,4 +111,89 @@ TEST_CASE("Account character list answer is never sent: its 70790+ number crashe
     CHECK(ClassicOpcodes::IsServerOpcodeBlocked(SMSG_GET_ACCOUNT_CHARACTER_LIST_RESULT, 70938));
     CHECK(ClassicOpcodes::IsServerOpcodeBlocked(SMSG_GET_ACCOUNT_CHARACTER_LIST_RESULT, 70790));
     CHECK_FALSE(ClassicOpcodes::IsServerOpcodeBlocked(SMSG_EXPLORATION_EXPERIENCE, 70938));
+}
+
+namespace
+{
+class AccountDataTestSession : public WorldSession
+{
+public:
+    explicit AccountDataTestSession(uint32 build)
+        : WorldSession(1, "BOTTEST", 1, "", {}, SEC_PLAYER, uint8(EXPANSION_LEVEL_CURRENT),
+            0, "", Minutes(0), build, ClientBuild::VariantId{}, LOCALE_enUS, 0, false, true) { }
+
+    void SendPacket(WorldPacket const* packet, bool /*forced*/) override { SentPacket = *packet; }
+
+    AccountData& LoadedData(AccountDataType type)
+    {
+        return *const_cast<AccountData*>(GetAccountData(type));
+    }
+
+    WorldPacket SentPacket;
+};
+
+std::array<int64, NUM_ACCOUNT_DATA_TYPES> ReadTimes(WorldPacket packet, ObjectGuid const& expectedGuid, time_t expectedServerTime)
+{
+    CHECK(packet.GetOpcode() == SMSG_ACCOUNT_DATA_TIMES);
+    ObjectGuid guid;
+    int64 serverTime;
+    packet >> guid >> serverTime;
+    CHECK(guid == expectedGuid);
+    CHECK(serverTime == int64(expectedServerTime));
+
+    std::array<int64, NUM_ACCOUNT_DATA_TYPES> times = { };
+    for (int64& time : times)
+        packet >> time;
+    CHECK(packet.rpos() == packet.size());
+    return times;
+}
+}
+
+TEST_CASE("Affected Forever clients refresh saved character binding timestamps", "[AccountDataTimes]")
+{
+    time_t const now = SystemTimePoint::clock::to_time_t(GameTime::GetSystemTime());
+    ObjectGuid const player = ObjectGuid::Create<HighGuid::Player>(1);
+
+    for (uint32 build : { 71139u, 71309u, 71310u })
+    {
+        AccountDataTestSession session(build);
+        session.LoadedData(PER_CHARACTER_BINDINGS_CACHE) = { now - 60, "saved bindings" };
+        session.LoadedData(PER_CHARACTER_CONFIG_CACHE) = { now - 120, "saved config" };
+        session.SendAccountDataTimes(player, ALL_ACCOUNT_DATA_CACHE_MASK);
+
+        auto times = ReadTimes(session.SentPacket, player, now);
+        CHECK(times[PER_CHARACTER_BINDINGS_CACHE] == int64(now));
+        CHECK(times[PER_CHARACTER_CONFIG_CACHE] == int64(now - 120));
+        CHECK(session.GetAccountData(PER_CHARACTER_BINDINGS_CACHE)->Time == now);
+    }
+}
+
+TEST_CASE("Character binding timestamp workaround respects build, character, mask and saved data", "[AccountDataTimes]")
+{
+    time_t const now = SystemTimePoint::clock::to_time_t(GameTime::GetSystemTime());
+    ObjectGuid const player = ObjectGuid::Create<HighGuid::Player>(1);
+
+    for (uint32 build : { 0u, 71138u })
+    {
+        AccountDataTestSession session(build);
+        session.LoadedData(PER_CHARACTER_BINDINGS_CACHE) = { now - 60, "saved bindings" };
+        session.SendAccountDataTimes(player, ALL_ACCOUNT_DATA_CACHE_MASK);
+        CHECK(ReadTimes(session.SentPacket, player, now)[PER_CHARACTER_BINDINGS_CACHE] == int64(now - 60));
+    }
+
+    AccountDataTestSession session(71309);
+    session.LoadedData(PER_CHARACTER_BINDINGS_CACHE) = { now - 60, "saved bindings" };
+    session.SendAccountDataTimes(ObjectGuid::Empty, ALL_ACCOUNT_DATA_CACHE_MASK);
+    CHECK(ReadTimes(session.SentPacket, ObjectGuid::Empty, now)[PER_CHARACTER_BINDINGS_CACHE] == int64(now - 60));
+    session.SendAccountDataTimes(player, GLOBAL_CACHE_MASK);
+    CHECK(ReadTimes(session.SentPacket, player, now)[PER_CHARACTER_BINDINGS_CACHE] == 0);
+    CHECK(session.GetAccountData(PER_CHARACTER_BINDINGS_CACHE)->Time == now - 60);
+
+    session.LoadedData(PER_CHARACTER_BINDINGS_CACHE) = { 0, "" };
+    session.SendAccountDataTimes(player, ALL_ACCOUNT_DATA_CACHE_MASK);
+    CHECK(ReadTimes(session.SentPacket, player, now)[PER_CHARACTER_BINDINGS_CACHE] == 0);
+
+    session.LoadedData(PER_CHARACTER_BINDINGS_CACHE) = { now + 60, "saved bindings" };
+    session.SendAccountDataTimes(player, ALL_ACCOUNT_DATA_CACHE_MASK);
+    CHECK(ReadTimes(session.SentPacket, player, now)[PER_CHARACTER_BINDINGS_CACHE] == int64(now + 60));
 }
