@@ -1896,6 +1896,7 @@ uint32 WorldSession::DosProtection::GetMaxPacketCounterAllowed(uint32 opcode) co
         }
 
         case CMSG_CREATE_CHARACTER:                     //   7               5         3 async db queries
+        case CMSG_GUILD_QUERY_RECIPES:                  // one guild-wide async query
         case CMSG_ENUM_CHARACTERS:                      //  22               3         2 async db queries
         case CMSG_ENUM_CHARACTERS_DELETED_BY_CLIENT:    //  22               3         2 async db queries
         case CMSG_SUBMIT_USER_FEEDBACK:                 // not profiled                1 async db query

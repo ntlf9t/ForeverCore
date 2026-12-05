@@ -906,6 +906,23 @@ void GuildBankSetTabText::Read()
     _worldPacket >> SizedString::Data(TabText);
 }
 
+void GuildKnownRecipes::AddRecipe(uint32 skillLine, int16 uniqueBit)
+{
+    if (uniqueBit > 0 && size_t(uniqueBit / 8) < MaskBytes)
+        _skills[skillLine][uniqueBit / 8] |= uint8(1u << (uniqueBit % 8));
+}
+
+WorldPacket const* GuildKnownRecipes::Write()
+{
+    _worldPacket << uint32(_skills.size());
+    for (auto const& [skill, mask] : _skills)
+    {
+        _worldPacket << skill;
+        _worldPacket.append(mask.data(), mask.size());
+    }
+    return &_worldPacket;
+}
+
 void GuildQueryNews::Read()
 {
     _worldPacket >> GuildGUID;

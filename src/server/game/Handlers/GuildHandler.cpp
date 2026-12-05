@@ -20,6 +20,7 @@
 #include "Common.h"
 #include "StringFormat.h"
 #include "DatabaseEnv.h"
+#include "DB2Stores.h"
 #include "CharacterCache.h"
 #include "Config.h"
 #include "GameTime.h"
@@ -37,6 +38,7 @@
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "ScriptMgr.h"
+#include "SpellMgr.h"
 #include "World.h"
 
 void WorldSession::HandleGuildQueryOpcode(WorldPackets::Guild::QueryGuildInfo& query)
@@ -579,6 +581,51 @@ void WorldSession::HandleRequestGuildRewardsList(WorldPackets::Guild::RequestGui
 
         SendPacket(rewardList.Write());
     }
+}
+
+void WorldSession::HandleGuildQueryRecipes(WorldPackets::Guild::GuildQueryRecipes& query)
+{
+    Guild* guild = GetPlayer()->GetGuild();
+    if (!guild || guild->GetGUID() != query.GuildGUID)
+        return;
+
+    auto* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_GUILD_OFFLINE_KNOWN_SPELLS);
+    stmt->setUInt64(0, guild->GetId());
+    _queryProcessor.AddCallback(CharacterDatabase.AsyncQuery(stmt).WithPreparedCallback(
+        [this, guid = query.GuildGUID, requester = GetPlayer()->GetGUID()](PreparedQueryResult result)
+    {
+        Player* player = GetPlayer();
+        Guild* current = player && player->GetGUID() == requester ? player->GetGuild() : nullptr;
+        if (!current || current->GetGUID() != guid)
+            return;
+
+        std::unordered_set<uint32> spells;
+        if (result)
+            do
+                spells.insert((*result)[0].GetUInt32());
+            while (result->NextRow());
+
+        current->BroadcastWorker([&](Player* member)
+        {
+            for (auto const& [id, spell] : member->GetSpellMap())
+                if (spell.state != PLAYERSPELL_REMOVED && !spell.disabled)
+                    spells.insert(id);
+        });
+
+        WorldPackets::Guild::GuildKnownRecipes response;
+        for (uint32 id : spells)
+        {
+            auto [itr, end] = sSpellMgr->GetSkillLineAbilityMapBounds(id);
+            for (; itr != end; ++itr)
+            {
+                SkillLineAbilityEntry const* ability = itr->second;
+                SkillLineEntry const* line = sSkillLineStore.LookupEntry(ability->SkillLine);
+                if (line && (line->CategoryID == SKILL_CATEGORY_PROFESSION || line->CategoryID == SKILL_CATEGORY_SECONDARY))
+                    response.AddRecipe(ability->SkillLine, ability->UniqueBit);
+            }
+        }
+        SendPacket(response.Write());
+    }));
 }
 
 void WorldSession::HandleGuildQueryNews(WorldPackets::Guild::GuildQueryNews& newsQuery)

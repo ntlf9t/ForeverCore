@@ -20,6 +20,7 @@
 
 #include "WorldserverService.h"
 #include "Client/api/client/v2/friends_service.pb.h"
+#include "Client/api/client/v2/notification_service.pb.h"
 #include "Client/api/client/v2/presence_service.pb.h"
 #include "Client/api/client/v2/whisper_service.pb.h"
 
@@ -68,6 +69,13 @@ public:
     uint32 HandleBatchUnsubscribe(presence::v2::client::BatchUnsubscribeRequest const* request, NoData* response, std::function<void(ServiceBase*, uint32, ::google::protobuf::Message const*)>& continuation) override;
     uint32 HandleQuery(presence::v2::client::QueryRequest const* request, presence::v2::client::QueryResponse* response, std::function<void(ServiceBase*, uint32, ::google::protobuf::Message const*)>& continuation) override;
     uint32 HandleUpdate(presence::v2::client::UpdateRequest const* request, NoData* response, std::function<void(ServiceBase*, uint32, ::google::protobuf::Message const*)>& continuation) override;
+};
+
+class GameDataNotificationService : public WorldserverService<notification::v2::client::NotificationService>
+{
+public:
+    using WorldserverService::WorldserverService;
+    uint32 HandleSendNotification(notification::v2::client::SendNotificationRequest const* request, NoData* response, std::function<void(ServiceBase*, uint32, ::google::protobuf::Message const*)>& continuation) override;
 };
 
 // Battle.net whispers between friends (whisper v2), delivered when the friend plays on this realm

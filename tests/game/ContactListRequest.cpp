@@ -23,7 +23,9 @@ namespace
     uint32 ReadFlags(std::vector<uint8> const& payload)
     {
         WorldPacket raw(CMSG_SEND_CONTACT_LIST, payload.size());
+        raw << uint32(CMSG_SEND_CONTACT_LIST);
         raw.append(payload.data(), payload.size());
+        raw.read<uint32>(); // WorldSocket consumes the wire opcode before dispatch.
 
         WorldPackets::Social::SendContactList packet(std::move(raw));
         packet.Read();
@@ -44,4 +46,10 @@ TEST_CASE("Classic contact list request: the byte before the flags is skipped", 
 TEST_CASE("Retail-sized contact list request (4 bytes) still reads the flags", "[ContactListRequest]")
 {
     CHECK(ReadFlags({ 0x15, 0x00, 0x00, 0x00 }) == 0x15u);
+}
+
+TEST_CASE("Contact list request rejects unexpected payload lengths", "[ContactListRequest]")
+{
+    CHECK_THROWS_AS(ReadFlags({ 0, 0, 0 }), ByteBufferException);
+    CHECK_THROWS_AS(ReadFlags({ 0, 0, 0, 0, 0, 0 }), ByteBufferException);
 }

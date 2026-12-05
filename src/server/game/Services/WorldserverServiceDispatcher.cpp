@@ -32,7 +32,7 @@ Battlenet::WorldserverServiceDispatcher::WorldserverServiceDispatcher()
     AddService<WorldserverService<game_utilities::v1::GameUtilitiesService>>();
     AddService<Services::GameUtilitiesService>();
     AddService<WorldserverService<notification::v1::NotificationService>>();
-    AddService<WorldserverService<notification::v2::client::NotificationService>>();
+    AddService<Services::GameDataNotificationService>();
     AddService<WorldserverService<presence::v1::PresenceService>>();
     AddService<Services::PresenceService>();
     AddService<WorldserverService<report::v1::ReportService>>();

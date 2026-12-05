@@ -25,6 +25,7 @@
 #include "ObjectGuid.h"
 #include "PacketUtilities.h"
 #include "WowTime.h"
+#include <map>
 
 namespace WorldPackets
 {
@@ -1054,6 +1055,26 @@ namespace WorldPackets
 
             int32 Tab = 0;
             String<500, Strings::NoHyperlinks> TabText;
+        };
+
+        class GuildQueryRecipes final : public ClientPacket
+        {
+        public:
+            explicit GuildQueryRecipes(WorldPacket&& packet) : ClientPacket(CMSG_GUILD_QUERY_RECIPES, std::move(packet)) { }
+            void Read() override { _worldPacket >> GuildGUID; }
+            ObjectGuid GuildGUID;
+        };
+
+        class GuildKnownRecipes final : public ServerPacket
+        {
+        public:
+            GuildKnownRecipes() : ServerPacket(SMSG_GUILD_KNOWN_RECIPES) { }
+            void AddRecipe(uint32 skillLine, int16 uniqueBit);
+            WorldPacket const* Write() override;
+
+        private:
+            static constexpr size_t MaskBytes = 600;
+            std::map<uint32, std::array<uint8, MaskBytes>> _skills;
         };
 
         class GuildQueryNews final : public ClientPacket

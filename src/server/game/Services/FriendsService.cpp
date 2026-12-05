@@ -31,8 +31,11 @@
 #include "Player.h"
 #include "Random.h"
 #include "RealmList.h"
+#include "SocialMgr.h"
+#include "World.h"
 #include "Util.h"
 #include "Client/api/client/v2/friends_listener.pb.h"
+#include "Client/api/client/v2/notification_listener.pb.h"
 #include "Client/api/client/v2/presence_listener.pb.h"
 #include "Client/api/client/v2/whisper_listener.pb.h"
 #include <mutex>
@@ -888,6 +891,77 @@ uint32 PresenceService::HandleUpdate(presence::v2::client::UpdateRequest const* 
     for (uint32 friendId : CachedFriendIds(me))
         if (Player* friendPlayer = FindOnlinePlayer(friendId))
             SendAccountPresence(friendPlayer->GetSession(), *account);
+    return ERROR_OK;
+}
+
+uint32 GameDataNotificationService::HandleSendNotification(notification::v2::client::SendNotificationRequest const* request, NoData* /*response*/,
+    std::function<void(ServiceBase*, uint32, google::protobuf::Message const*)>& /*continuation*/)
+{
+    auto const& options = request->options();
+    if (options.type() != "WoW.GameData")
+        return ERROR_NOTIFICATION_INVALID_NOTIFICATION_TYPE;
+    if (options.filter().title_id() != ProgramWoW || options.attribute_size() != 3 ||
+        !options.target_account_id() || options.target_account_id() > UINT32_MAX)
+        return ERROR_INVALID_ARGS;
+
+    std::string const* payload = nullptr;
+    account::v2::GameAccountHandle sender, target;
+    for (auto const& attr : options.attribute())
+    {
+        if (attr.name() == "GameDataPayload" && attr.value().has_string_value() && !payload)
+        {
+            payload = &attr.value().string_value();
+            if (payload->empty() || payload->size() > 4096)
+                return ERROR_INVALID_ARGS;
+        }
+        else if (attr.name() == "SenderGameAccount" || attr.name() == "TargetGameAccount")
+        {
+            auto& handle = attr.name() == "SenderGameAccount" ? sender : target;
+            if (handle.has_id() || !attr.value().has_blob_value() || attr.value().blob_value().size() > 64 ||
+                !handle.ParseFromString(attr.value().blob_value()) || !handle.id() || handle.id() > UINT32_MAX || handle.title_id() != ProgramWoW)
+                return ERROR_INVALID_ARGS;
+        }
+        else
+            return ERROR_INVALID_ARGS;
+    }
+
+    uint32 me = _session->GetBattlenetAccountId();
+    uint32 peer = uint32(options.target_account_id());
+    if (!payload || sender.id() != _session->GetAccountId() || !target.id() || !me)
+        return ERROR_INVALID_TARGET_ID;
+
+    // Addons exchange bursts of messages. Use the recipient's online friend cache rather than a login DB query per packet.
+    auto friends = CachedFriendIds(peer);
+    if (std::find(friends.begin(), friends.end(), me) == friends.end())
+        return ERROR_INVALID_TARGET_ID;
+
+    WorldSession* receiver = sWorld->FindSession(uint32(target.id()));
+    Player* player = _session->GetPlayer();
+    if (!player || !player->IsInWorld() || !receiver || receiver->GetBattlenetAccountId() != peer ||
+        !receiver->GetPlayer() || !receiver->GetPlayer()->IsInWorld() ||
+        receiver->GetPlayer()->GetSocial()->HasIgnore(player->GetGUID(), _session->GetAccountGUID()))
+        return ERROR_NOTIFICATION_UNDELIVERABLE;
+
+    notification::v2::client::NotificationReceivedNotification event;
+    auto* message = event.add_notifications();
+    message->set_type(options.type());
+    message->mutable_sender()->set_account_id(me);
+    message->mutable_target()->set_account_id(peer);
+    message->set_creation_time_ms(NowUs() / 1000);
+    auto* data = message->add_attribute();
+    data->set_name("GameDataPayload");
+    data->mutable_value()->set_string_value(*payload);
+    auto addHandle = [&](char const* name, uint32 id)
+    {
+        account::v2::GameAccountHandle handle;
+        SetHandle(&handle, id);
+        auto* attr = message->add_attribute();
+        attr->set_name(name);
+        attr->mutable_value()->set_blob_value(handle.SerializeAsString());
+    };
+    addHandle("SenderGameAccount", _session->GetAccountId());
+    addHandle("TargetGameAccount", receiver->GetAccountId());
+    Battlenet::WorldserverService<notification::v2::client::NotificationListener>(receiver).OnNotificationReceived(&event, true, true);
     return ERROR_OK;
 }
 
