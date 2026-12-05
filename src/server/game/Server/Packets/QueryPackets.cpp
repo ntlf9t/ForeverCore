@@ -282,6 +282,20 @@ WorldPacket const* QueryPlayerNamesResponse::Write()
     return &_worldPacket;
 }
 
+void QueryPlayerNameByCommunityId::Read()
+{
+    _worldPacket >> BnetAccount >> MemberId;
+}
+
+WorldPacket const* QueryPlayerNameByCommunityIdResponse::Write()
+{
+    _worldPacket << uint8(Data ? RESPONSE_SUCCESS : RESPONSE_FAILURE);
+    _worldPacket << BnetAccount << MemberId;
+    if (Data)
+        _worldPacket << *Data;
+    return &_worldPacket;
+}
+
 void QueryPageText::Read()
 {
     _worldPacket >> PageTextID;

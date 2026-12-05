@@ -139,6 +139,27 @@ namespace WorldPackets
             std::string_view Name;
         };
 
+        class QueryPlayerNameByCommunityId final : public ClientPacket
+        {
+        public:
+            explicit QueryPlayerNameByCommunityId(WorldPacket&& packet) : ClientPacket(CMSG_QUERY_PLAYER_NAME_BY_COMMUNITY_ID, std::move(packet)) { }
+            void Read() override;
+
+            ObjectGuid BnetAccount;
+            uint64 MemberId = 0;
+        };
+
+        class QueryPlayerNameByCommunityIdResponse final : public ServerPacket
+        {
+        public:
+            QueryPlayerNameByCommunityIdResponse() : ServerPacket(SMSG_QUERY_PLAYER_NAME_BY_COMMUNITY_ID_RESPONSE, 96) { }
+            WorldPacket const* Write() override;
+
+            ObjectGuid BnetAccount;
+            uint64 MemberId = 0;
+            Optional<PlayerGuidLookupData> Data;
+        };
+
         struct HouseLookupData
         {
             ObjectGuid Guid;

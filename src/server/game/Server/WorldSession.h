@@ -669,6 +669,7 @@ namespace WorldPackets
         class QueryCreature;
         struct NameCacheLookupResult;
         class QueryPlayerNames;
+        class QueryPlayerNameByCommunityId;
         class QueryPageText;
         class QueryNPCText;
         class QueryGameObject;
@@ -1480,6 +1481,7 @@ class TC_GAME_API WorldSession
         void HandleGameobjectReportUse(WorldPackets::GameObject::GameObjReportUse& packet);
 
         void HandleQueryPlayerNames(WorldPackets::Query::QueryPlayerNames& queryPlayerNames);
+        void HandleQueryPlayerNameByCommunityId(WorldPackets::Query::QueryPlayerNameByCommunityId& query);
         void HandleQueryTimeOpcode(WorldPackets::Query::QueryTime& queryTime);
         void HandleCreatureQuery(WorldPackets::Query::QueryCreature& packet);
         void HandleGameObjectQueryOpcode(WorldPackets::Query::QueryGameObject& packet);

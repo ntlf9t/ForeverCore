@@ -18,10 +18,12 @@
 #include "WorldSession.h"
 #include "DeathRecap.h"
 #include "Common.h"
+#include "ClubUtils.h"
 #include "Corpse.h"
 #include "DatabaseEnv.h"
 #include "DB2Stores.h"
 #include "GameTime.h"
+#include "Guild.h"
 #include "Item.h"
 #include "Log.h"
 #include "Map.h"
@@ -53,6 +55,27 @@ void WorldSession::HandleQueryPlayerNames(WorldPackets::Query::QueryPlayerNames&
     WorldPackets::Query::QueryPlayerNamesResponse response;
     for (ObjectGuid guid : queryPlayerNames.Players)
         BuildNameQueryData(guid, response.Players.emplace_back());
+
+    SendPacket(response.Write());
+}
+
+void WorldSession::HandleQueryPlayerNameByCommunityId(WorldPackets::Query::QueryPlayerNameByCommunityId& query)
+{
+    WorldPackets::Query::QueryPlayerNameByCommunityIdResponse response;
+    response.BnetAccount = query.BnetAccount;
+    response.MemberId = query.MemberId;
+
+    if (Guild const* guild = GetPlayer()->GetGuild())
+    {
+        ObjectGuid guid = ObjectGuid::Create<HighGuid::Player>(query.MemberId & ObjectGuid::GetMaxCounter(HighGuid::Player));
+        if (Battlenet::Services::Clubs::CreateClubMemberId(guid) == query.MemberId && guild->IsMember(guid))
+        {
+            auto& data = response.Data.emplace();
+            if (!data.Initialize(guid, ObjectAccessor::FindConnectedPlayer(guid)) || data.IsDeleted
+                || (!query.BnetAccount.IsEmpty() && data.BnetAccountID != query.BnetAccount))
+                response.Data.reset();
+        }
+    }
 
     SendPacket(response.Write());
 }
