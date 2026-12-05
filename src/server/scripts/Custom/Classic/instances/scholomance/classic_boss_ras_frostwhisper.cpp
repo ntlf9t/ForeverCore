@@ -21,8 +21,9 @@
 
 #include "ScriptMgr.h"
 #include "Creature.h"
-#include "Loot.h"
 #include "ScriptedCreature.h"
+#include "SpellAuraEffects.h"
+#include "SpellScript.h"
 
 namespace
 {
@@ -38,11 +39,7 @@ namespace
         SPELL_RAS_BECOMES_HUMAN = 17186
     };
 
-    enum ClassicRasMisc
-    {
-        DISPLAY_ID_HUMAN        = 49,
-        ITEM_RAS_HUMAN_HEAD     = 13626
-    };
+    constexpr uint16 LootModeMortal = LOOT_MODE_HARD_MODE_1;
 }
 
 struct classic_boss_boss_ras_frostwhisper : public ScriptedAI
@@ -60,43 +57,21 @@ struct classic_boss_boss_ras_frostwhisper : public ScriptedAI
         _freezeTimer = 18000;
         _frostVolleyTimer = 24000;
         _fearTimer = 45000;
-        _mortal = false;
     }
 
     void Reset() override
     {
         Initialize();
-        me->SetDisplayId(me->GetNativeDisplayId());
+        me->RemoveAurasDueToSpell(SPELL_BOON_OF_LIFE);
+        me->RemoveAurasDueToSpell(SPELL_RAS_BECOMES_HUMAN);
+        me->RemoveLootMode(LootModeMortal);
         DoCastSelf(SPELL_ICEARMOR, true);
     }
 
-    void SpellHitTarget(WorldObject* target, SpellInfo const* spellInfo) override
+    void SpellHit(WorldObject* caster, SpellInfo const* spellInfo) override
     {
-        if (target == me && (spellInfo->Id == SPELL_BOON_OF_LIFE || spellInfo->Id == SPELL_RAS_BECOMES_HUMAN))
-        {
-            _mortal = true;
-            me->SetDisplayId(DISPLAY_ID_HUMAN);
-        }
-    }
-
-    void JustDied(Unit* /*killer*/) override
-    {
-        if (!_mortal && !me->HasAura(SPELL_RAS_BECOMES_HUMAN))
-            return;
-
-        auto enableQuestHead = [](Loot* loot)
-        {
-            for (LootItem& item : loot->items)
-                if (item.itemid == ITEM_RAS_HUMAN_HEAD)
-                    item.conditions = {};
-        };
-
-        if (me->m_loot)
-            enableQuestHead(me->m_loot.get());
-
-        for (auto const& [guid, loot] : me->m_personalLoot)
-            if (loot)
-                enableQuestHead(loot.get());
+        if (caster == me && spellInfo->Id == SPELL_RAS_BECOMES_HUMAN && me->HasAura(SPELL_RAS_BECOMES_HUMAN))
+            me->AddLootMode(LootModeMortal);
     }
 
     void UpdateAI(uint32 diff) override
@@ -162,10 +137,33 @@ private:
     uint32 _fearTimer;
     uint32 _chillNovaTimer;
     uint32 _frostVolleyTimer;
-    bool _mortal;
+};
+
+// The keepsake's 20-second channel has one periodic tick, at completion.
+class classic_spell_ras_boon_of_life : public AuraScript
+{
+    bool Validate(SpellInfo const*) override
+    {
+        return ValidateSpellInfo({ SPELL_RAS_BECOMES_HUMAN });
+    }
+
+    void HandlePeriodic(AuraEffect const*)
+    {
+        Creature* ras = GetTarget()->ToCreature();
+        if (!ras || ras->GetEntry() != 10508 || !ras->IsAlive())
+            return;
+
+        ras->CastSpell(ras, SPELL_RAS_BECOMES_HUMAN, true);
+    }
+
+    void Register() override
+    {
+        OnEffectPeriodic += AuraEffectPeriodicFn(classic_spell_ras_boon_of_life::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
+    }
 };
 
 void AddSC_classic_boss_ras_frostwhisper()
 {
     RegisterCreatureAI(classic_boss_boss_ras_frostwhisper);
+    RegisterSpellScript(classic_spell_ras_boon_of_life);
 }
