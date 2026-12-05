@@ -4684,6 +4684,12 @@ void ObjectMgr::LoadPlayerInfo()
                     continue;
                 }
 
+                if (!sSpellMgr->GetSpellInfo(spellId, DIFFICULTY_NONE))
+                {
+                    TC_LOG_ERROR("sql.sql", "Spell {} in `playercreateinfo_cast_spell` does not exist, ignoring.", spellId);
+                    continue;
+                }
+
                 for (ChrRacesEntry const* race : sChrRacesStore)
                 {
                     if (raceMask.IsEmpty() || raceMask.HasRace(race->ID))
