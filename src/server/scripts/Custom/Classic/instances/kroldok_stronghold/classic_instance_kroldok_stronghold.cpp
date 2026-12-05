@@ -26,7 +26,8 @@
 // Convert (he takes a player's mind); Toof Mortal Strike and Demoralizing Shout; Mugg Set of Maces / Set of Mauls and Crushing
 // Slam. The trash and its spawns are 2026_11_19_66. Grox's Force Compliance and Ashka's Command: Kill! are server-side dummies
 // on live, so what they do here is ours: Command: Kill! sends both wolves at one player. Timers and damage values are INFERRED
-// (picked for a level 40-45 group); a sniff of the fights should replace them.
+// (picked for a level 40-45 group); a sniff of the fights should replace them. Build 71037 also records Grox calling
+// Redridge Prisoners, Zarmok charging before the whirl, and Toof casting Thunderclap.
 //
 // 19 Nov: timers checked against the live casts per pull (EG Link, builds 70205-70959, one pull of each boss, so thin data):
 // each boss casts each spell once or twice a pull and Mugg leaps 4 times, so the repeats are set so a fight of the boss's
@@ -72,6 +73,7 @@ enum ClassicKroldokCreatures : uint32
     NPC_KDS_NARGURK = 258964,
     NPC_KDS_MUGG = 258968,
     NPC_KDS_TOOF = 264773,
+    NPC_KDS_REDRIDGE_PRISONER = 257900,
     NPC_KDS_SHAMAN = 257888,            // Krol'dok Shaman: five stand with Toof
     NPC_KDS_CENTURION = 257885,         // Krol'dok Centurion: two stand with Mugg
     NPC_KDS_SNARLFANG = 259283,         // Ashka's wolves
@@ -83,8 +85,9 @@ enum ClassicKroldokSpells : uint32
     // the spells the live combat logs show for each boss
     SPELL_KDS_KNOCKDOWN = 11428,        // Grox
     SPELL_KDS_BLOODLUST = 21049,        // Grox
+    SPELL_KDS_FORCE_COMPLIANCE = 1280085,
     SPELL_KDS_STRIKE = 12057,           // Zarmok, Ashka
-    SPELL_KDS_RENDING_WHIRL = 1280011,  // Zarmok: damage and a bleed around him
+    SPELL_KDS_RENDING_WHIRL_CHARGE = 1296130, // triggers 1280011 on arrival
     SPELL_KDS_ZARMOK_ENRAGE = 8599,
     SPELL_KDS_BATTLE_SHOUT = 9128,      // Ashka
     SPELL_KDS_COMMAND_KILL = 1282076,   // Ashka: live dummy, the wolves' attack is ours
@@ -92,6 +95,7 @@ enum ClassicKroldokSpells : uint32
     SPELL_KDS_CONVERT = 1280259,        // Nar'gurk: control of a player's mind
     SPELL_KDS_MORTAL_STRIKE = 16856,    // Toof
     SPELL_KDS_DEMORALIZING_SHOUT = 16244, // Toof
+    SPELL_KDS_THUNDERCLAP = 15548,
     SPELL_KDS_CRUSHING_SLAM = 1282397,  // damage and knock back where Mugg lands
     SPELL_KDS_MUGGS_FURY = 1282386,
     SPELL_KDS_SET_OF_MACES = 1282393,
@@ -157,6 +161,8 @@ public:
             else
                 DoCastSelf(spell.Spell);
             _events.Repeat(spell.RepeatMin, spell.RepeatMax);
+            if (me->HasUnitState(UNIT_STATE_CASTING))
+                break;
         }
     }
 
@@ -224,7 +230,18 @@ struct classic_boss_kds_grox : public KdsTimedBossAI
 {
     classic_boss_kds_grox(Creature* creature) : KdsTimedBossAI(creature, {
         { SPELL_KDS_KNOCKDOWN, true, 8s, 30s, 35s },
-        { SPELL_KDS_BLOODLUST, false, 15s, 45s, 50s } }) { }
+        { SPELL_KDS_BLOODLUST, false, 15s, 45s, 50s },
+        { SPELL_KDS_FORCE_COMPLIANCE, false, 10s, 25s, 30s } }) { }
+
+    void SpellHitTarget(WorldObject* target, SpellInfo const* spellInfo) override
+    {
+        if (spellInfo->Id != SPELL_KDS_FORCE_COMPLIANCE || target->GetEntry() != NPC_KDS_REDRIDGE_PRISONER)
+            return;
+
+        if (Creature* prisoner = target->ToCreature(); prisoner && prisoner->IsAlive() && prisoner->IsAIEnabled() && !prisoner->IsEngaged())
+            if (Unit* victim = me->GetVictim())
+                prisoner->AI()->AttackStart(victim);
+    }
 };
 
 // Twilight Commander Zarmok: Strike on the tank, Rending Whirl (damage and a bleed around him), and Enrage when he gets low.
@@ -232,7 +249,7 @@ struct classic_boss_kds_zarmok : public KdsTimedBossAI
 {
     classic_boss_kds_zarmok(Creature* creature) : KdsTimedBossAI(creature, {
         { SPELL_KDS_STRIKE, true, 6s, 30s, 35s },
-        { SPELL_KDS_RENDING_WHIRL, false, 15s, 35s, 40s } }) { }
+        { SPELL_KDS_RENDING_WHIRL_CHARGE, true, 15s, 35s, 40s } }) { }
 
     void Reset() override
     {
@@ -302,6 +319,8 @@ struct classic_boss_kds_ashka : public ScriptedAI
                     break;
                 default: break;
             }
+            if (me->HasUnitState(UNIT_STATE_CASTING))
+                break;
         }
     }
 
@@ -346,6 +365,8 @@ struct classic_boss_kds_nargurk : public ScriptedAI
                     break;
                 default: break;
             }
+            if (me->HasUnitState(UNIT_STATE_CASTING))
+                break;
         }
     }
 
@@ -358,7 +379,8 @@ struct classic_boss_kds_toof : public KdsTimedBossAI
 {
     classic_boss_kds_toof(Creature* creature) : KdsTimedBossAI(creature, {
         { SPELL_KDS_MORTAL_STRIKE, true, 5s, 15s, 20s },
-        { SPELL_KDS_DEMORALIZING_SHOUT, false, 2s, 25s, 30s } }) { }
+        { SPELL_KDS_DEMORALIZING_SHOUT, false, 2s, 25s, 30s },
+        { SPELL_KDS_THUNDERCLAP, false, 9s, 15s, 20s } }) { }
 
     void JustEngagedWith(Unit* who) override
     {

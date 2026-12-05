@@ -660,9 +660,10 @@ struct classic_npc_forever_riverglades_ogre_miner : public ScriptedAI
 
     bool OnGossipHello(Player* player) override
     {
-        if (!OnQuest(player, 95432))
+        if (!OnQuest(player, 95432) || !me->HasNpcFlag(UNIT_NPC_FLAG_GOSSIP))
             return false;
 
+        me->RemoveNpcFlag(UNIT_NPC_FLAG_GOSSIP);
         CloseGossipMenuFor(player);
         player->KilledMonsterCredit(260417, me->GetGUID());
         me->HandleEmoteCommand(EMOTE_ONESHOT_CHEER);
