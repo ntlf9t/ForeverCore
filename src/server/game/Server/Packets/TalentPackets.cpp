@@ -131,6 +131,7 @@ void ConfirmRespecWipe::Read()
 WorldPacket const* TalentsInvoluntarilyReset::Write()
 {
     _worldPacket << Bits<1>(IsPetTalents);
+    _worldPacket.FlushBits();
 
     return &_worldPacket;
 }

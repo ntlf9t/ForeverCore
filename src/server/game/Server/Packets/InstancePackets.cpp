@@ -190,7 +190,8 @@ WorldPacket const* InstanceEncounterStart::Write()
 
 WorldPacket const* InstanceEncounterAllowReleaseInProgress::Write()
 {
-    _worldPacket << uint32(0x80);
+    _worldPacket << Bits<1>(true);
+    _worldPacket.FlushBits();
 
     return &_worldPacket;
 }
